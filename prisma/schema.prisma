@@ -1,0 +1,321 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model CandidateProfile {
+  id                    String    @id @default("default")
+  fullName              String    @default("")
+  headline              String    @default("")
+  email                 String    @default("")
+  phone                 String    @default("")
+  currentLocation       String    @default("")
+  portfolioUrl          String    @default("")
+  githubUrl             String    @default("")
+  linkedinUrl           String    @default("")
+  yearsExperience       Int?
+  identifiesAsFresher   Boolean?
+  experienceConfirmed   Boolean   @default(false)
+  summary               String    @default("")
+  personalSource        String    @default("manual")
+  personalConfirmed     Boolean   @default(false)
+  extractedPersonalJson String?
+  reviewedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  resumes        ResumeDocument[]
+  skills         CandidateSkill[]
+  education      CandidateEducation[]
+  experience     CandidateExperience[]
+  projects       CandidateProject[]
+  jobPreferences JobPreferences?
+}
+
+model ResumeDocument {
+  id               String   @id @default(cuid())
+  profileId        String
+  originalName     String
+  storedName       String
+  storagePath      String
+  mimeType         String
+  sizeBytes        Int
+  sha256           String
+  pageCount        Int      @default(0)
+  extractedText    String
+  extractionStatus String   @default("completed")
+  parserProvider   String   @default("heuristic-local")
+  aiConfigured     Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  uploadedAt       DateTime @default(now())
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model CandidateSkill {
+  id          String   @id @default(cuid())
+  profileId   String
+  name        String
+  category    String   @default("other")
+  proficiency String?
+  source      String   @default("manual")
+  confirmed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model CandidateEducation {
+  id             String   @id @default(cuid())
+  profileId      String
+  institution    String
+  degree         String
+  graduationYear String   @default("")
+  gradeOrCgpa    String   @default("")
+  source         String   @default("manual")
+  confirmed      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model CandidateExperience {
+  id                   String   @id @default(cuid())
+  profileId            String
+  company              String
+  jobTitle             String
+  employmentType       String   @default("")
+  duration             String   @default("")
+  responsibilitiesJson String   @default("[]")
+  source               String   @default("manual")
+  confirmed            Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model CandidateProject {
+  id               String   @id @default(cuid())
+  profileId        String
+  name             String
+  description      String   @default("")
+  technologiesJson String   @default("[]")
+  githubUrl        String   @default("")
+  liveUrl          String   @default("")
+  source           String   @default("manual")
+  confirmed        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model JobPreferences {
+  id                     String   @id @default(cuid())
+  profileId              String   @unique
+  preferredTitlesJson    String   @default("[]")
+  preferredLocationsJson String   @default("[]")
+  workModesJson          String   @default("[]")
+  experienceLevel        String   @default("")
+  employmentTypesJson    String   @default("[]")
+  minExpectedSalary      Int?
+  salaryCurrency         String   @default("USD")
+  confirmed              Boolean  @default(false)
+  updatedAt              DateTime @updatedAt
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model DiscoveredJob {
+  id                      String    @id @default(cuid())
+  dedupeKey               String    @unique
+  title                   String
+  company                 String
+  normalizedCompany       String
+  normalizedTitle         String
+  description             String    @default("")
+  category                String    @default("engineering")
+  requiredSkillsJson      String    @default("[]")
+  preferredSkillsJson     String    @default("[]")
+  location                String    @default("")
+  workArrangement         String    @default("Unspecified")
+  employmentType          String    @default("")
+  experienceRequirements  String    @default("")
+  minYearsExperience      Int?
+  maxYearsExperience      Int?
+  isFresherDrive          Boolean   @default(false)
+  fresherCampaignName     String    @default("")
+  eligibleBatchesJson     String    @default("[]")
+  educationRequirements   String    @default("")
+  minGradeRequirement     String    @default("")
+  backlogPolicy           String    @default("")
+  gapPolicy               String    @default("")
+  agePolicy               String    @default("")
+  registrationWindow      String    @default("")
+  otherConditions         String    @default("")
+  salary                  String    @default("")
+  originalAnnouncementUrl String
+  originalPlatform        String
+  authorHandle            String    @default("")
+  authorName              String    @default("")
+  officialApplicationUrl  String    @default("")
+  companyCareerUrl        String    @default("")
+  postedAt                DateTime?
+  discoveredAt            DateTime  @default(now())
+  lastVerifiedAt          DateTime  @default(now())
+  verificationStatus      String    @default("NEEDS_VERIFICATION")
+  verificationNotes       String    @default("")
+  fraudSignalsJson        String    @default("[]")
+  expiresAt               DateTime?
+  isActive                Boolean   @default(true)
+  sourceReferencesJson    String    @default("[]")
+  isSaved                 Boolean   @default(false)
+  savedAt                 DateTime?
+  indiaCompatibility      String    @default("unknown")
+  indiaEligibilityReason  String    @default("")
+  qualificationPassed     Boolean   @default(false)
+  exclusionReasonsJson    String    @default("[]")
+  lastReverifiedAt        DateTime?
+  destinationHttpStatus   Int?
+  destinationFinalUrl     String    @default("")
+  destinationCheckedAt    DateTime?
+  companyTrustId          String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  verificationLogs    VerificationLog[]
+  companyTrust        CompanyTrust?        @relation(fields: [companyTrustId], references: [id], onDelete: SetNull)
+  trackedApplications TrackedApplication[]
+}
+
+model VerificationLog {
+  id        String   @id @default(cuid())
+  jobId     String
+  status    String
+  reason    String
+  checkedAt DateTime @default(now())
+
+  job DiscoveredJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model WatchlistCompany {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  careerUrl       String
+  atsProvider     String    @default("company_career")
+  atsBoardToken   String    @default("")
+  programmesJson  String    @default("[]")
+  isFresherTarget Boolean   @default(true)
+  enabled         Boolean   @default(true)
+  lastCheckedAt   DateTime?
+  lastStatus      String    @default("pending")
+  lastNote        String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model DiscoverySourceState {
+  id                 String    @id
+  displayName        String
+  category           String
+  enabled            Boolean   @default(true)
+  accessStatus       String    @default("ready")
+  statusMessage      String    @default("")
+  lastAttemptAt      DateTime?
+  lastSuccessAt      DateTime?
+  lastRetrievedCount Int       @default(0)
+  lastError          String    @default("")
+  rateLimitResetAt   DateTime?
+  updatedAt          DateTime  @updatedAt
+}
+
+model DiscoveryAlert {
+  id        String   @id @default(cuid())
+  type      String
+  title     String
+  message   String
+  jobId     String?
+  dedupeKey String   @unique
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model DiscoveryConfig {
+  id              String    @id @default("default")
+  scheduleEnabled Boolean   @default(false)
+  intervalMinutes Int       @default(60)
+  lastRunAt       DateTime?
+  updatedAt       DateTime  @updatedAt
+}
+
+model CompanyTrust {
+  id                String   @id @default(cuid())
+  companyName       String
+  normalizedCompany String   @unique
+  officialDomain    String   @default("")
+  domainVerified    Boolean  @default(false)
+  reputationStatus  String   @default("unverified")
+  identityNotes     String   @default("")
+  fraudSignalsJson  String   @default("[]")
+  reviewSourcesJson String   @default("[]")
+  reviewsStatus     String   @default("unavailable")
+  lastCheckedAt     DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  jobs DiscoveredJob[]
+}
+
+model TrackedApplication {
+  id                  String         @id @default(cuid())
+  discoveredJobId     String?
+  title               String
+  company             String
+  location            String         @default("")
+  applicationUrl      String         @default("")
+  recruiterName       String         @default("")
+  recruiterEmail      String         @default("")
+  recruiterSource     String         @default("")
+  status              String         @default("Preparing")
+  submissionConfirmed Boolean        @default(false)
+  submittedAt         DateTime?
+  deadline            DateTime?
+  followUpDate        DateTime?
+  followUpDone        Boolean        @default(false)
+  notes               String         @default("")
+  prepDataJson        String         @default("{}")
+  historyJson         String         @default("[]")
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  job DiscoveredJob? @relation(fields: [discoveredJobId], references: [id], onDelete: SetNull)
+}
+
+model ChatConversation {
+  id          String        @id @default(cuid())
+  title       String        @default("New job search")
+  contextJson String        @default("{}")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  messages ChatMessage[]
+}
+
+model ChatMessage {
+  id              String           @id @default(cuid())
+  conversationId  String
+  role            String
+  content         String           @default("")
+  attachmentsJson String           @default("[]")
+  createdAt       DateTime         @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
