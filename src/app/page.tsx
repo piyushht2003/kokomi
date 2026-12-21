@@ -28,7 +28,10 @@ export default function LandingPage() {
             <a href="#features">Features</a>
             <a href="#roadmap">Roadmap</a>
           </nav>
-          <Link className="landing-nav-cta" href="/assistant">Open workspace <ArrowUpRight size={16} /></Link>
+          <div className="landing-account-links">
+            <Link href="/login">Sign in</Link>
+            <Link className="landing-nav-cta" href="/assistant">Open workspace <ArrowUpRight size={16} /></Link>
+          </div>
         </div>
       </header>
 

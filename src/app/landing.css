@@ -21,6 +21,7 @@
 .landing-nav-cta, .landing-primary, .landing-secondary { @apply inline-flex items-center justify-center; gap: 9px; font-weight: 600; }
 .landing-nav-cta { padding: 10px 17px; border: 1px solid #dcd5d7; border-radius: 999px; font-size: 14px; }
 .landing-nav-cta:hover { background: #f4eeef; }
+.landing-account-links { display: flex; align-items: center; gap: 16px; font-size: 14px; font-weight: 600; }
 
 .landing-hero {
   position: relative;

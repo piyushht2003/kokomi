@@ -1,0 +1,19 @@
+.account-page { min-height: 100dvh; background: #fcfbfa; color: #30282c; padding: 24px clamp(20px, 5vw, 72px) 48px; }
+.account-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.account-back { display: inline-flex; align-items: center; gap: 8px; color: #705e65; font-size: 14px; }
+.account-card { width: min(100%, 440px); margin: clamp(40px, 9vh, 110px) auto 0; padding: clamp(24px, 4vw, 38px); border-radius: 26px; background: #fffdfc; box-shadow: 0 18px 60px rgba(89, 54, 67, .08); }
+.account-eyebrow { color: #a94160; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.account-card h1 { margin: 12px 0 6px; font-size: clamp(30px, 4vw, 38px); line-height: 1.12; letter-spacing: -.055em; font-weight: 600; }
+.account-intro, .account-switch, .account-notice { color: #705e65; font-size: 14px; line-height: 1.5; }
+.account-fields { display: grid; gap: 16px; margin-top: 26px; }
+.account-fields label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
+.account-fields input { width: 100%; padding: 12px 14px; border: 1px solid #eadfe3; border-radius: 12px; background: #fff; color: #30282c; font-size: 15px; font-weight: 400; }
+.account-fields input:focus-visible, .account-page a:focus-visible { outline: 2px solid #b54360; outline-offset: 2px; }
+.account-primary, .account-google { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 13px; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: .65; }
+.account-primary { background: #b54360; color: white; }
+.account-google { border: 1px solid #eadfe3; background: #fff; color: #30282c; }
+.account-divider { display: flex; align-items: center; gap: 12px; color: #826c75; font-size: 12px; }
+.account-divider::before, .account-divider::after { content: ""; height: 1px; flex: 1; background: #eadfe3; }
+.account-notice { margin-top: 16px; }
+.account-switch { margin-top: 18px; }
+.account-switch a { color: #a94160; font-weight: 600; }

@@ -6,6 +6,6 @@ import { AppShell } from "@/components/layout/app-shell";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/") return <>{children}</>;
+  if (pathname === "/" || pathname === "/login" || pathname === "/signup") return <>{children}</>;
   return <KokomiProvider><AppShell>{children}</AppShell></KokomiProvider>;
 }
