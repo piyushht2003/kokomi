@@ -1,10 +1,18 @@
 import { buildApplicationPrepPack } from "@/lib/application-assistant";
 import { computeOnboardingGaps } from "@/lib/chat/service";
+import { CHAT_ACTIONS, classifyChatIntent, focusedJobReference, resolveConversationJobId } from "@/lib/chat/intent";
+import { respondGenerally, type ConversationMessage } from "./general";
+import { generateConversation } from "@/lib/ai/conversation-service";
 import { prisma } from "@/lib/db";
 import { getDiscoveryWorkspaceData, hydrateOpportunity } from "@/lib/discovery/query-service";
 import { lookupPublicRecruiterContacts } from "@/lib/discovery/recruiter-lookup";
-import { inspectAndSaveJobUrl } from "@/lib/discovery/url-inspector";
+import { generateLinkedInRecruiterEmail } from "@/lib/linkedin/email-generator";
+import {
+  getSavedLinkedInDossierByJobId,
+  runLinkedInIntelligencePipeline,
+} from "@/lib/linkedin/intelligence-pipeline";
 import { getFullCandidateProfile } from "@/lib/profile-service";
+import { formatCompactUrl } from "@/lib/url-display";
 import type {
   CandidateProfile,
   ChatAttachment,
@@ -27,8 +35,17 @@ export interface ChatTurnRequest {
     | "track_application";
   url?: string;
   manualDescription?: string;
+  screenshotBase64?: string;
+  screenshotMimeType?: string;
+  screenshotName?: string;
   jobTitle?: string;
   company?: string;
+  locationHint?: string;
+  posterName?: string;
+  posterRole?: string;
+  posterLinkedinUrl?: string;
+  officialApplyUrl?: string;
+  tone?: "concise" | "professional" | "short" | "warm";
   fileName?: string;
   jobId?: string;
   warnings?: string[];
@@ -129,6 +146,7 @@ async function resolveReferencedJobs(
   if (explicitJobId && allById.has(explicitJobId)) {
     return [allById.get(explicitJobId)!];
   }
+  if (explicitJobId) return [];
 
   const lower = text.toLowerCase();
   const shown = context.lastShownJobIds
@@ -170,7 +188,8 @@ async function resolveReferencedJobs(
     return [allById.get(context.focusedJobId)!];
   }
 
-  return pool[0] ? [pool[0]] : [];
+  const focused = focusedJobReference(context);
+  return focused && allById.has(focused) ? [allById.get(focused)!] : [];
 }
 
 /**
@@ -183,81 +202,15 @@ async function maybePolishReplyWithLlm(
   userPrompt: string,
   factSnapshot: Record<string, unknown>
 ): Promise<string> {
-  const openAiKey = process.env.OPENAI_API_KEY?.trim();
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!openAiKey && !geminiKey) return deterministicSummary;
-
-  const systemPrompt = `You are KOKOMI, an approachable, intelligent, honest AI career assistant.
-Rewrite the draft response below cleanly in concise Markdown so it sounds helpful and conversational while keeping 100% of factual constraints intact.
-Rules: NEVER invent jobs, salaries, URLs, emails, recruiter names, review scores, or eligibility facts not present in VerifiedFacts JSON. Only keep references explicitly present.`;
-
   try {
-    if (openAiKey) {
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${openAiKey}`,
-        },
-        body: JSON.stringify({
-          model: "gpt-4o-mini",
-          temperature: 0.2,
-          messages: [
-            { role: "system", content: systemPrompt },
-            {
-              role: "user",
-              content: `User: ${userPrompt}\n\nVerifiedFacts: ${JSON.stringify(
-                factSnapshot
-              )}\n\nDraftReply:\n${deterministicSummary}`,
-            },
-          ],
-        }),
-      });
-      if (res.ok) {
-        const json = (await res.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-        };
-        const out = json.choices?.[0]?.message?.content?.trim();
-        if (out) return out;
-      }
-    } else if (geminiKey) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-          geminiKey
-        )}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: `${systemPrompt}\n\nUser: ${userPrompt}\n\nVerifiedFacts: ${JSON.stringify(
-                      factSnapshot
-                    )}\n\nDraftReply:\n${deterministicSummary}`,
-                  },
-                ],
-              },
-            ],
-          }),
-        }
-      );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          candidates?: Array<{
-            content?: { parts?: Array<{ text?: string }> };
-          }>;
-        };
-        const out = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (out) return out;
-      }
-    }
+    const result = await generateConversation({
+      instructions: "Rewrite the supplied draft concisely in Markdown. Use only supplied facts. Preserve uncertainty and do not invent details.",
+      messages: [{ role: "user", content: JSON.stringify({ userPrompt, factSnapshot, draft: deterministicSummary }) }],
+    });
+    return result.text || deterministicSummary;
   } catch {
-    // Fall back safely to deterministic reply
+    return deterministicSummary;
   }
-
-  return deterministicSummary;
 }
 
 async function tryApplyConversationalPreferences(
@@ -353,22 +306,49 @@ async function tryApplyConversationalPreferences(
 export async function handleChatTurn(
   req: ChatTurnRequest,
   context: ChatConversationContext,
-  isFirstMessage: boolean
+  isFirstMessage: boolean,
+  history: ConversationMessage[] = [],
+  onText?: (delta: string) => void
+): Promise<ChatTurnResult> {
+  if (req.action && !CHAT_ACTIONS.some((action) => action === req.action)) {
+    return { replyText: 'That workflow action is unavailable. Please choose another action.', attachments: [], nextContext: context };
+  }
+  try {
+    return await orchestrateChatTurn(req, context, isFirstMessage, history, onText);
+  } catch (error) {
+    console.error("KOKOMI chat workflow failed", error);
+    return {
+      replyText: "I couldn’t complete that request. Your conversation is preserved. Please try again.",
+      attachments: [],
+      nextContext: context,
+    };
+  }
+}
+
+async function orchestrateChatTurn(
+  req: ChatTurnRequest,
+  context: ChatConversationContext,
+  isFirstMessage: boolean,
+  history: ConversationMessage[],
+  onText?: (delta: string) => void
 ): Promise<ChatTurnResult> {
   const text = req.message.trim();
   const lower = text.toLowerCase();
+  const intent = classifyChatIntent(text, req.action, context);
   let profile = await getFullCandidateProfile();
-  if (context.onboardingPending && !req.action) {
+  let appliedOnboarding = false;
+  if (context.onboardingPending && !req.action && intent === "general") {
     const applied = await tryApplyConversationalPreferences(text, profile);
     if (applied) {
+      appliedOnboarding = true;
       profile = await getFullCandidateProfile();
     }
   }
   const gaps = computeOnboardingGaps(profile);
 
   // Helper to run strict qualified discovery with optional natural-language refinements
-  const runQualifiedSearch = async (filterText: string) => {
-    const workspace = await getDiscoveryWorkspaceData();
+  const runQualifiedSearch = async (filterText: string, existingWorkspace?: Awaited<ReturnType<typeof getDiscoveryWorkspaceData>>) => {
+    const workspace = existingWorkspace ?? await getDiscoveryWorkspaceData();
     const qLower = filterText.toLowerCase();
     let results = [...workspace.opportunities];
     const appliedFilters: string[] = [];
@@ -561,102 +541,408 @@ export async function handleChatTurn(
   }
 
   // --------------------------------------------------------------------------
-  // 3. PASTE JOB LINK (OR PENDING MANUAL JD CONTINUATION)
+  // 3. LINKEDIN JOB INTELLIGENCE & RECRUITER DISCOVERY (PASTE LINK / MANUAL)
   // --------------------------------------------------------------------------
-  const extractedUrl = req.url?.trim() || text.match(/https?:\/\/[^\s)>]+/i)?.[0];
+  const extractedUrl =
+    req.url?.trim() ||
+    text.match(/(?:https?|ftp|file|javascript):\/\/[^\s)>]+/i)?.[0];
+  const hasScreenshot = Boolean(req.screenshotBase64 && req.screenshotMimeType);
   const isManualContinuation =
     Boolean(context.pendingManualUrl) &&
-    (Boolean(req.manualDescription?.trim()) || text.length > 100);
+    (Boolean(req.manualDescription?.trim()) ||
+      hasScreenshot ||
+      (intent === "general" && text.length > 180));
 
   if (req.action === "paste_url" || extractedUrl || isManualContinuation) {
     const targetUrl =
-      extractedUrl || context.pendingManualUrl?.url || req.url || "";
+      extractedUrl ||
+      context.pendingManualUrl?.url ||
+      req.url ||
+      "";
     const manualDesc =
       req.manualDescription?.trim() ||
       (isManualContinuation && !extractedUrl ? text : "");
 
     if (!targetUrl) {
       return {
-        replyText:
-          "Please include a valid `http://` or `https://` job URL so I can inspect the posting.",
+        replyText: "Please paste a valid LinkedIn job posting URL.",
         attachments: [],
         nextContext: context,
       };
     }
 
-    const inspection = await inspectAndSaveJobUrl({
+    const outcome = await runLinkedInIntelligencePipeline({
       url: targetUrl,
-      title: req.jobTitle || context.pendingManualUrl?.title,
-      company: req.company || context.pendingManualUrl?.company,
       manualDescription: manualDesc || undefined,
+      screenshotBase64: req.screenshotBase64,
+      screenshotMimeType: req.screenshotMimeType,
+      titleHint: req.jobTitle || context.pendingManualUrl?.title,
+      companyHint: req.company || context.pendingManualUrl?.company,
+      locationHint: req.locationHint,
+      posterNameHint: req.posterName,
+      posterRoleHint: req.posterRole,
+      posterLinkedinUrlHint: req.posterLinkedinUrl,
+      officialApplicationUrlHint: req.officialApplyUrl,
     });
 
-    if (inspection.needsManualDescription) {
+    if (outcome.status === "invalid_url") {
       return {
-        replyText: `I preserved the link (**${targetUrl}**) without bypassing any login or site restrictions.\n\n**${inspection.accessNote}**\n\nPaste the job description text right here in chat (plus role/company if not in the text) and I will extract the skills, verify eligibility, check recruiter evidence, and draft an email.`,
+        replyText: `${outcome.error}\n\n- **Reason:** ${outcome.reason}\n- **Accepted formats:** \`linkedin.com/jobs/view/...\` or \`linkedin.com/jobs/search/?currentJobId=...\``,
+        attachments: [],
+        nextContext: context,
+      };
+    }
+
+    if (outcome.status === "needs_manual_input") {
+      const shortLink = formatCompactUrl(outcome.canonicalUrl);
+      return {
+        replyText: `Saved [${shortLink}](${outcome.canonicalUrl}). ${outcome.accessNote}`,
         attachments: [
           {
-            type: "job_inspection",
-            submittedUrl: targetUrl,
-            needsManualDescription: true,
-            accessNote: inspection.accessNote,
-            responsibilities: [],
+            type: "linkedin_manual_prompt",
+            submittedUrl: outcome.submittedUrl,
+            canonicalUrl: outcome.canonicalUrl,
+            linkedinJobId: outcome.linkedinJobId,
+            accessNote: outcome.accessNote,
+            partialTitle: outcome.partialTitle,
+            partialCompany: outcome.partialCompany,
           },
         ],
         nextContext: {
           ...context,
           pendingManualUrl: {
-            url: targetUrl,
-            title: req.jobTitle,
-            company: req.company,
+            url: outcome.submittedUrl,
+            canonicalUrl: outcome.canonicalUrl,
+            linkedinJobId: outcome.linkedinJobId,
+            title: req.jobTitle || outcome.partialTitle,
+            company: req.company || outcome.partialCompany,
           },
         },
-        suggestedTitle: isFirstMessage ? "Inspect job link" : undefined,
+        suggestedTitle: isFirstMessage ? `LinkedIn (${shortLink})` : undefined,
       };
     }
 
-    const opp = inspection.opportunity!;
-    const rec = inspection.recruiterLookup!;
+    const r = outcome.report;
+    const contact = r.emails[0];
+    const contactLine = contact
+      ? `**${contact.isGenericInbox ? 'Company contact' : 'Recruiter contact'}:** ${contact.email} · ${contact.confidenceLabel} ([source](${contact.sourceUrl}))`
+      : '**Email:** No public contact found. Use the official application route or recruiter profile.';
     const deterministic = [
-      `Analyzed **${opp.title}** at **${opp.company}** (${opp.location || "Unspecified"} · ${opp.workArrangement}).`,
-      `- **Verification & Company Trust:** Vacancy is **${opp.verificationStatus}**; employer domain is **${opp.companyTrust?.reputationStatus || "unverified"}** (reviews: ${opp.companyTrust?.reviewsStatus || "unavailable"}).`,
-      `- **Qualification & Fit:** ${opp.qualificationPassed ? "Passes your strict India & profile qualification checks." : `Excluded from normal feed: ${opp.exclusionReasons[0]}`}`,
-      `- **Recruiter Check:** ${rec.summaryNote}`,
+      `**${r.overview.title}** · **${r.overview.company}** (${r.overview.location} · ${r.overview.workArrangement})`,
+      `- **Compatibility:** ${r.compatibility.overallAssessment} (${r.compatibility.eligibilityVerdict}) — Matched: ${r.compatibility.matchedSkills.slice(0, 4).join(", ") || "none"}; Missing: ${r.compatibility.missingSkills.slice(0, 3).join(", ") || "none"}.`,
+      `- **Company & Vacancy:** ${r.companyIntelligence.vacancyClassification} (domain ${r.companyIntelligence.officialDomain || "unverified"} · ${r.companyIntelligence.reputationStatus}).`,
+      `- **Recruiter:** ${r.recruiters[0] ? `${r.recruiters[0].name} (${r.recruiters[0].designation})` : "No public recruiter profile disclosed"}.`,
     ].join("\n");
 
     const polished = await maybePolishReplyWithLlm(deterministic, text, {
-      title: opp.title,
-      company: opp.company,
-      verificationStatus: opp.verificationStatus,
-      companyTrust: opp.companyTrust,
-      qualificationPassed: opp.qualificationPassed,
-      exclusionReasons: opp.exclusionReasons,
-      matchedSkills: opp.matchedSkills,
-      missingSkills: opp.missingSkills,
-      recruiterSummary: rec.summaryNote,
+      title: r.overview.title,
+      company: r.overview.company,
+      compatibility: r.compatibility,
+      vacancyClassification: r.companyIntelligence.vacancyClassification,
+      recruiterCount: r.recruiters.length,
+      emailNote: r.emailDiscoveryNote,
     });
 
     return {
-      replyText: polished,
+      replyText: `${polished}\n\n${contactLine}`,
       attachments: [
         {
-          type: "job_inspection",
-          submittedUrl: inspection.submittedUrl,
-          needsManualDescription: false,
-          accessNote: inspection.accessNote,
-          opportunity: opp,
-          responsibilities: inspection.responsibilities,
-          recruiterLookup: rec,
+          type: "linkedin_intelligence",
+          report: r,
+          screenshotPreviewName: req.screenshotName,
         },
       ],
       nextContext: {
         ...context,
         pendingManualUrl: null,
-        lastShownJobIds: [opp.id, ...context.lastShownJobIds.filter((x) => x !== opp.id)].slice(0, 10),
-        focusedJobId: opp.id,
+        focusedLinkedinJobId: r.jobId,
+        focusedJobId: r.jobId,
+        lastRecruiterIndex: 0,
+        lastShownJobIds: [
+          r.jobId,
+          ...context.lastShownJobIds.filter((x) => x !== r.jobId),
+        ].slice(0, 10),
       },
-      suggestedTitle: isFirstMessage ? `${opp.company}: ${opp.title}` : undefined,
+      suggestedTitle: isFirstMessage
+        ? `${r.overview.company}: ${r.overview.title}`.slice(0, 56)
+        : undefined,
     };
+  }
+
+  // --------------------------------------------------------------------------
+  // 3B. CONTEXT-AWARE LINKEDIN INTELLIGENCE FOLLOW-UPS (SECTION 9)
+  // --------------------------------------------------------------------------
+  if (intent === "general" && !appliedOnboarding) {
+    const reference: Record<string, unknown> = {};
+    if (/\b(my|me|profile|resume|background|skills|experience)\b/i.test(text)) {
+      reference.candidate = {
+        ...(profile.personalConfirmed ? { headline: profile.headline, summary: profile.summary, location: profile.currentLocation } : {}),
+        ...(profile.experienceConfirmed ? { yearsExperience: profile.yearsExperience, identifiesAsFresher: profile.identifiesAsFresher } : {}),
+        skills: (profile.skills || []).filter((s) => s.confirmed).map((s) => s.name),
+        experience: (profile.experience || []).filter((e) => e.confirmed),
+        education: (profile.education || []).filter((e) => e.confirmed),
+        projects: (profile.projects || []).filter((p) => p.confirmed),
+      };
+    }
+    if (context.focusedLinkedinJobId && /\b(this job|that job|this role|that role|tell me more|it)\b/i.test(text)) {
+      const report = await getSavedLinkedInDossierByJobId(context.focusedLinkedinJobId).catch(() => null);
+      if (report) reference.job = { overview: report.overview, compatibility: report.compatibility };
+    }
+    return {
+      replyText: await respondGenerally(text, history, { context: reference, onText }),
+      attachments: [],
+      nextContext: context,
+      suggestedTitle: isFirstMessage ? text.slice(0, 48) : undefined,
+    };
+  }
+
+  const selectedId = resolveConversationJobId(text, req.jobId, context);
+  if (selectedId && selectedId !== context.focusedJobId) {
+    context = { ...context, focusedJobId: selectedId, lastRecruiterIndex: 0, lastPublicRecruiterLookup: null, lastDraftedEmail: null,
+      focusedLinkedinJobId: selectedId === context.focusedLinkedinJobId ? selectedId : null };
+  }
+  if (!selectedId && ['inspect', 'eligibility', 'recruiter', 'next_recruiter', 'email_lookup', 'email', 'interview'].includes(intent)) {
+    return { replyText: 'Which job should I use? Paste a job link or select a listed role first.', attachments: [], nextContext: context };
+  }
+  const activeLinkedInId = selectedId && (selectedId === context.focusedLinkedinJobId || req.jobId)
+    ? selectedId : undefined;
+  const needsDossier = ['inspect', 'eligibility', 'recruiter', 'next_recruiter', 'email', 'email_lookup', 'trust', 'apply'].includes(intent);
+  const activeDossier = activeLinkedInId && needsDossier
+    ? await getSavedLinkedInDossierByJobId(activeLinkedInId)
+    : null;
+
+  if (activeDossier) {
+    if (intent === "recruiter") {
+      const recruiter = activeDossier.recruiters[context.lastRecruiterIndex ?? 0];
+      if (!recruiter) {
+        return { replyText: activeDossier.recruiterDiscoveryNote || "No relevant public recruiting contact was found.", attachments: [], nextContext: context };
+      }
+      return {
+        replyText: `**${recruiter.name}** — ${recruiter.designation}\n${recruiter.associationWithVacancy}`,
+        attachments: [{
+          type: "recruiter",
+          lookup: {
+            jobId: activeDossier.jobId, company: activeDossier.overview.company,
+            roleTitle: activeDossier.overview.title,
+            findings: [{
+              name: recruiter.name, role: recruiter.designation,
+              email: activeDossier.emails.find((e) => e.recruiterName.toLowerCase() === recruiter.name.toLowerCase())?.email || "",
+              profileUrl: recruiter.linkedinProfileUrl, sourceUrl: recruiter.evidenceSourceUrl,
+              sourceLabel: recruiter.evidenceSource, confidence: "medium",
+              notes: recruiter.associationWithVacancy,
+            }],
+            checkedSources: activeDossier.recruiterCheckedSources.map((s) => `${s.label}: ${s.note}`),
+            summaryNote: "Contact from the saved job report.",
+          },
+        }],
+        nextContext: { ...context, focusedJobId: activeDossier.jobId, focusedLinkedinJobId: activeDossier.jobId },
+      };
+    }
+    if (intent === "inspect") {
+      return {
+        replyText: `**${activeDossier.overview.title}** at **${activeDossier.overview.company}**\n- Eligibility: ${activeDossier.compatibility.eligibilityVerdict}\n- ${activeDossier.compatibility.primaryReason}`,
+        attachments: [{ type: "linkedin_intelligence", report: activeDossier }],
+        nextContext: context,
+      };
+    }
+    if (intent === "eligibility" && /\bexperience\b/i.test(text)) {
+      return {
+        replyText: `**Experience requirement:** ${activeDossier.overview.experienceRequirements || "Not specified"}\n**Your fit:** ${activeDossier.compatibility.experienceCompatibility}`,
+        attachments: [],
+        nextContext: context,
+      };
+    }
+    // 3B-1. "Find another recruiter"
+    if (intent === "next_recruiter") {
+      const nextIdx = (context.lastRecruiterIndex ?? 0) + 1;
+      const altRecruiter = activeDossier.recruiters[nextIdx];
+      if (altRecruiter) {
+        return {
+          replyText: `Found another relevant recruiting contact for **${activeDossier.overview.title}** at **${activeDossier.overview.company}**:\n- **${altRecruiter.name}** — ${altRecruiter.designation} (${altRecruiter.relevanceLabel})\n- **Evidence:** ${altRecruiter.associationWithVacancy} ([source](${altRecruiter.evidenceSourceUrl})).`,
+          attachments: [
+            {
+              type: "recruiter",
+              lookup: {
+                jobId: activeDossier.jobId,
+                company: activeDossier.overview.company,
+                roleTitle: activeDossier.overview.title,
+                findings: [
+                  {
+                    name: altRecruiter.name,
+                    role: altRecruiter.designation,
+                    email:
+                      activeDossier.emails.find(
+                        (e) =>
+                          e.recruiterName.toLowerCase() ===
+                          altRecruiter.name.toLowerCase()
+                      )?.email || "",
+                    profileUrl: altRecruiter.linkedinProfileUrl,
+                    sourceUrl: altRecruiter.evidenceSourceUrl,
+                    sourceLabel: altRecruiter.evidenceSource,
+                    confidence: "medium",
+                    notes: altRecruiter.associationWithVacancy,
+                  },
+                ],
+                checkedSources: activeDossier.recruiterCheckedSources.map(
+                  (s) => `${s.label}: ${s.note}`
+                ),
+                summaryNote: `Showing contact #${nextIdx + 1} of ${activeDossier.recruiters.length} vacancy-relevant contact(s).`,
+              },
+            },
+          ],
+          nextContext: {
+            ...context,
+            lastRecruiterIndex: nextIdx,
+          },
+        };
+      }
+
+      return {
+        replyText:
+          activeDossier.recruiters.length <= 1
+            ? `No other verified recruiting contacts were found for **${activeDossier.overview.company}** on permitted sources (${activeDossier.recruiters.length} found). KOKOMI excludes unrelated company employees rather than guessing.`
+            : `You've reviewed all ${activeDossier.recruiters.length} relevant recruiting contact(s) found for **${activeDossier.overview.company}**. Check the Sources checked in your report or apply via the official portal.`,
+        attachments: [],
+        nextContext: context,
+      };
+    }
+
+    // 3B-2. "Can you find their email?"
+    if (intent === "email_lookup") {
+      const topRecruiter =
+        activeDossier.recruiters[context.lastRecruiterIndex ?? 0] ??
+        activeDossier.recruiters[0];
+
+      if (activeDossier.emails.length === 0) {
+        return {
+          replyText: `**Email status: Unavailable** — No publicly disclosed corporate email was found for **${
+            topRecruiter?.name || activeDossier.overview.company
+          }** across accessible company pages.\n- ${
+            topRecruiter?.linkedinProfileUrl
+              ? `Reach out via [LinkedIn profile](${topRecruiter.linkedinProfileUrl})`
+              : "Check the company LinkedIn page"
+          } or submit directly on the ${
+            activeDossier.overview.officialApplicationUrl
+              ? `[official portal](${activeDossier.overview.officialApplicationUrl})`
+              : "official career site"
+          }.`,
+          attachments: [],
+          nextContext: context,
+        };
+      }
+
+      const emailLines = activeDossier.emails
+        .map(
+          (e) =>
+            `- \`${e.email}\` — **${e.confidenceLabel}** (${e.mailboxVerificationNote})`
+        )
+        .join("\n");
+
+      return {
+        replyText: `Email check for **${activeDossier.overview.company}**:\n${emailLines}`,
+        attachments: [],
+        nextContext: context,
+      };
+    }
+
+    // 3B-3. "Write a shorter email" / "Make it more professional" / "Generate recruiter email"
+    if (intent === "email") {
+      if (!activeDossier.recruiters.length && /\b(this recruiter|that recruiter|them|their)\b/i.test(text)) {
+        return { replyText: 'No recruiter is selected yet. Ask me to find a recruiter for this job first.', attachments: [], nextContext: context };
+      }
+      const requestedTone =
+        req.tone ||
+        (/\b(shorter|short|brief|concise)\b/i.test(lower)
+          ? "short"
+          : /\b(professional|formal)\b/i.test(lower)
+            ? "professional"
+            : /\b(warm|friendly)\b/i.test(lower)
+              ? "warm"
+              : "concise");
+
+      const focusedRec =
+        activeDossier.recruiters[context.lastRecruiterIndex ?? 0] ??
+        activeDossier.recruiters[0] ??
+        null;
+
+      const generated = generateLinkedInRecruiterEmail({
+        report: activeDossier,
+        profile,
+        tone: requestedTone,
+        recruiterOverride: focusedRec,
+      });
+
+      const recipientLine =
+        generated.recipientEmail && generated.recipientConfidence !== "Unavailable"
+          ? `${generated.recipientEmail} (${generated.recipientConfidence})`
+          : `No verified email available (${generated.recipientConfidence})`;
+
+      return {
+        replyText: `Prepared a **${requestedTone}** outreach draft for **${activeDossier.overview.title}** at **${activeDossier.overview.company}** addressed to **${generated.recipientName}**.\n- **Recipient:** ${recipientLine}\n- **Safety:** Review and approve below before sending; nothing is sent automatically.`,
+        attachments: [
+          {
+            type: "email_draft",
+            jobId: activeDossier.jobId,
+            title: activeDossier.overview.title,
+            company: activeDossier.overview.company,
+            subject: generated.subject,
+            body: generated.body,
+            recipientNote: generated.recipientSource,
+            confidenceLabel: generated.recipientConfidence,
+            recipientSource: generated.recipientSource,
+            applicationUrl:
+              activeDossier.overview.officialApplicationUrl ||
+              activeDossier.canonicalLinkedinUrl,
+          },
+        ],
+        nextContext: {
+          ...context,
+          lastDraftedEmail: generated,
+        },
+      };
+    }
+
+    // 3B-4. "Am I eligible?" / "What skills am I missing?"
+    if (intent === "eligibility") {
+      const c = activeDossier.compatibility;
+      return {
+        replyText: `**Eligibility Verdict:** **${c.eligibilityVerdict}** (${c.overallAssessment})\n- **Primary reason:** ${c.primaryReason}\n- **Matched confirmed skills:** ${c.matchedSkills.join(", ") || "None matched"}\n- **Missing skills:** ${c.missingSkills.join(", ") || "None listed"}\n- **Experience & Education:** ${c.experienceCompatibility} · ${c.educationCompatibility}\n- **Location fit:** ${c.locationCompatibility}`,
+        attachments: [],
+        nextContext: context,
+      };
+    }
+
+    // 3B-5. "Is this company trustworthy?"
+    if (
+      /\b(trustworthy|legit|legitimate|scam|fake|reputation|reviews?|company\s+trust|safe\s+to\s+apply)\b/i.test(
+        lower
+      )
+    ) {
+      const ci = activeDossier.companyIntelligence;
+      const reviewSummary = ci.reviewSources
+        .map(
+          (rs) =>
+            `${rs.sourceName}: ${rs.rating ? `${rs.rating} (${rs.reviewCount || "rated"})` : rs.accessStatus}`
+        )
+        .join(" · ");
+      return {
+        replyText: `**Company & Vacancy Trust — ${ci.officialName}**\n- **Company Identity:** ${ci.domainVerified ? `Official domain verified (${ci.officialDomain})` : "Domain unverified"} · ${ci.reputationStatus}\n- **Vacancy Verification (independent check):** **${ci.vacancyClassification}** — ${ci.consistencyNotes}\n- **Review Sources Checked:** ${reviewSummary}\n- **Note:** ${ci.overallSentimentNote}`,
+        attachments: [],
+        nextContext: context,
+      };
+    }
+
+    // 3B-6. "Help me apply"
+    if (/\b(help\s+me\s+apply|how\s+to\s+apply|apply\s+now)\b/i.test(lower)) {
+      const prepTarget =
+        activeDossier.overview.officialApplicationUrl ||
+        activeDossier.canonicalLinkedinUrl;
+      return {
+        replyText: `Application plan for **${activeDossier.overview.title}** at **${activeDossier.overview.company}**:\n- **Destination:** [Apply portal](${prepTarget}) (${activeDossier.companyIntelligence.applicationUrlStatus})\n- **Compatibility:** ${activeDossier.compatibility.eligibilityVerdict} (${activeDossier.compatibility.overallAssessment})\n- **Next actions:** Ask me to **Draft an email**, **Track this application**, or **Prepare interview questions** anytime — or inspect the full [Prep pack](/discover?job=${encodeURIComponent(activeDossier.jobId)}).`,
+        attachments: [],
+        nextContext: context,
+      };
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -670,6 +956,24 @@ export async function handleChatTurn(
     workspace.opportunities,
     profile
   );
+
+  if (intent === "inspect" || intent === "eligibility") {
+    const target = referenced[0];
+    if (!target) {
+      return { replyText: "Which job should I check? Paste a job link or select a listed role.", attachments: [], nextContext: context };
+    }
+    if (intent === "eligibility" && /\bexperience\b/i.test(text)) {
+      return {
+        replyText: `**Experience requirement:** ${target.experienceRequirements || "Not specified"}\n**Your confirmed experience:** ${profile.experienceConfirmed && profile.yearsExperience !== null ? `${profile.yearsExperience} years` : "Not confirmed"}`,
+        attachments: [], nextContext: { ...context, focusedJobId: target.id },
+      };
+    }
+    return {
+      replyText: `**${target.title}** at **${target.company}**\n**Eligibility:** ${target.eligibility.verdict}\n${target.eligibility.reasons.map((r) => `- ${r}`).join("\n")} `,
+      attachments: [{ type: "jobs", title: "Job analysis", jobs: [target] }],
+      nextContext: { ...context, focusedJobId: target.id },
+    };
+  }
 
   // 4a. COMPARE TWO OPPORTUNITIES
   if (/\bcompare\b/i.test(lower)) {
@@ -692,12 +996,7 @@ export async function handleChatTurn(
   }
 
   // 4b. DRAFT APPLICATION EMAIL (checked before recruiter lookup so "email for this job" routes cleanly)
-  if (
-    req.action === "draft_email" ||
-    /\b(draft|write.*email|application email|cover letter|cold email|outreach)\b/i.test(
-      lower
-    )
-  ) {
+  if (intent === "email") {
     const target = referenced[0];
     if (!target) {
       return {
@@ -707,12 +1006,19 @@ export async function handleChatTurn(
         nextContext: context,
       };
     }
-    const lookup = await lookupPublicRecruiterContacts(target);
+    const lookup = context.lastPublicRecruiterLookup?.jobId === target.id
+      ? context.lastPublicRecruiterLookup : null;
     const prep = buildApplicationPrepPack(target, profile);
-    const recipient = lookup.findings.find((f) => f.email);
+    const recipient = lookup?.findings[context.lastRecruiterIndex ?? 0];
+    if (!recipient && /\b(this recruiter|that recruiter|them|their)\b/i.test(text)) {
+      return { replyText: 'Which recruiter should I address? Ask me to find the recruiter for this job first.', attachments: [], nextContext: context };
+    }
     const recipientNote = recipient
-      ? `Found public contact ${recipient.email} (${recipient.confidence} confidence, ${recipient.sourceLabel}). Review before sending.`
+      ? `${recipient.name || 'Contact'}${recipient.email ? ` · ${recipient.email}` : ''} (${recipient.confidence}, ${recipient.sourceLabel}). Review before sending.`
       : prep.recruiterStatusNote;
+    const body = recipient?.name
+      ? prep.tailoredEmailBody.replace(/^Dear .+ Hiring Team,/, `Dear ${recipient.name},`)
+      : prep.tailoredEmailBody;
 
     return {
       replyText: `Prepared a personalized email draft for **${target.title}** at **${target.company}** using only your confirmed profile skills and projects. Nothing has been sent — review and approve below before sending.`,
@@ -723,22 +1029,17 @@ export async function handleChatTurn(
           title: target.title,
           company: target.company,
           subject: prep.tailoredEmailSubject,
-          body: prep.tailoredEmailBody,
+          body,
           recipientNote,
           applicationUrl: prep.officialDestinationUrl,
         },
       ],
-      nextContext: { ...context, focusedJobId: target.id },
+      nextContext: { ...context, focusedJobId: target.id, focusedLinkedinJobId: null },
     };
   }
 
   // 4c. FIND RECRUITER CONTACTS
-  if (
-    req.action === "find_recruiter" ||
-    /\b(recruiter|hiring manager|contact info|who is hiring|find.*recruiter|find.*contact)\b/i.test(
-      lower
-    )
-  ) {
+  if (intent === "recruiter" || intent === "next_recruiter" || intent === "email_lookup") {
     const target = referenced[0];
     if (!target) {
       return {
@@ -748,19 +1049,39 @@ export async function handleChatTurn(
         nextContext: context,
       };
     }
-    const lookup = await lookupPublicRecruiterContacts(target);
+    const cached = context.lastPublicRecruiterLookup?.jobId === target.id
+      ? context.lastPublicRecruiterLookup : null;
+    if (intent === 'next_recruiter' && !cached) {
+      return { replyText: 'Find a recruiter for this job first, then I can show another contact.', attachments: [], nextContext: context };
+    }
+    const lookup = cached ?? await lookupPublicRecruiterContacts(target);
+    const index = intent === 'next_recruiter' ? (context.lastRecruiterIndex ?? 0) + 1
+      : cached ? context.lastRecruiterIndex ?? 0 : 0;
+    const finding = lookup.findings[index];
+    if (!finding) {
+      return {
+        replyText: intent === 'next_recruiter' ? 'No additional contact is available in the saved results.' : lookup.summaryNote,
+        attachments: [], nextContext: { ...context, lastPublicRecruiterLookup: lookup },
+      };
+    }
+    const nextContext = { ...context, focusedJobId: target.id, focusedLinkedinJobId: null,
+      lastPublicRecruiterLookup: lookup, lastRecruiterIndex: index };
+    if (intent === 'email_lookup') {
+      return {
+        replyText: finding.email ? `${finding.name || 'Contact'}: ${finding.email} (${finding.confidence}, ${finding.sourceLabel}).`
+          : 'No public email is available for this contact.',
+        attachments: [], nextContext,
+      };
+    }
     return {
       replyText: `Checked accessible sources for **${target.title}** at **${target.company}**: ${lookup.summaryNote}`,
-      attachments: [{ type: "recruiter", lookup }],
-      nextContext: { ...context, focusedJobId: target.id },
+      attachments: [{ type: 'recruiter', lookup: { ...lookup, findings: [finding] } }],
+      nextContext,
     };
   }
 
   // 4d. INTERVIEW PREP
-  if (
-    req.action === "interview_prep" ||
-    /\b(interview|prepare|prep for|study plan)\b/i.test(lower)
-  ) {
+  if (intent === "interview") {
     const target = referenced[0];
     if (!target) {
       return {
@@ -923,7 +1244,7 @@ export async function handleChatTurn(
     };
   }
 
-  const { workspace: ws, results, appliedFilters } = await runQualifiedSearch(text);
+  const { workspace: ws, results, appliedFilters } = await runQualifiedSearch(text, workspace);
   const top = results.slice(0, 6);
 
   if (top.length === 0) {
@@ -940,11 +1261,16 @@ export async function handleChatTurn(
     };
   }
 
-  const deterministicSearchReply = `Found **${results.length}** verified qualifying opportunity match${
-    results.length === 1 ? "" : "es"
-  }${
-    appliedFilters.length ? ` (${appliedFilters.join(" · ")})` : ""
-  } out of **${ws.exclusionSummary.totalDiscovered}** discovered listings (all filtered through verified employer/ATS status, India eligibility, and your confirmed profile). Ask me to filter by city, inspect #1/#2, check recruiter info, compare two jobs, draft an email, or track your application.`;
+  const topHighlight = top
+    .slice(0, 2)
+    .map((o, i) => `#${i + 1} **${o.company}** — ${o.title} (${o.relevanceScore}% · ${o.location})`)
+    .join("; ");
+
+  const deterministicSearchReply = [
+    `Found **${results.length}** verified qualifying match${results.length === 1 ? "" : "es"}${appliedFilters.length ? ` (${appliedFilters.join(" · ")})` : ""} from **${ws.exclusionSummary.totalDiscovered}** scanned listings.`,
+    `- **Top matches:** ${topHighlight}.`,
+    `- **Next:** Narrow by city/mode, check recruiter info, compare #1 vs #2, or open any role in [Discover Jobs](/discover?job=${encodeURIComponent(top[0].id)}).`,
+  ].join("\n");
 
   return {
     replyText: await maybePolishReplyWithLlm(deterministicSearchReply, text, {
@@ -971,6 +1297,9 @@ export async function handleChatTurn(
     nextContext: {
       ...context,
       onboardingPending: false,
+      focusedLinkedinJobId: null,
+      lastPublicRecruiterLookup: null,
+      lastDraftedEmail: null,
       lastShownJobIds: top.map((o) => o.id),
       focusedJobId: top[0]?.id ?? null,
     },

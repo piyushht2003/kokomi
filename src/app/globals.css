@@ -1,73 +1,85 @@
 @import "tailwindcss";
 
 :root {
-  --bg-primary: #F7F6F2;
-  --bg-secondary: #FFFFFF;
-  --bg-sidebar: #111111;
-  --bg-muted: #EFEEE9;
-  --bg-hover: #EAE8E1;
+  --bg-primary: #FFF9F5;
+  --bg-secondary: #FFFCFA;
+  --bg-sidebar: #493333;
+  --bg-muted: #FDF0EE;
+  --bg-hover: #FBE3E7;
 
-  --fg-primary: #171717;
-  --fg-secondary: #85837D;
-  --fg-muted: #A19F99;
-  --fg-on-dark: #F7F6F2;
-  --fg-on-dark-muted: #8E8C86;
+  --fg-primary: #493333;
+  --fg-secondary: #7C6062;
+  --fg-muted: #A4888A;
+  --fg-on-dark: #FFF9F5;
+  --fg-on-dark-muted: #CFAFB3;
 
-  --border-primary: #E8E6E0;
-  --border-strong: #D6D3CB;
-  --border-sidebar: #222220;
+  --border-primary: #F3DCE0;
+  --border-strong: #E6BFC7;
+  --border-sidebar: #5E4345;
 
-  --bg-rail: #F1F0EB;
-  --bg-rail-hover: #E7E5DE;
-  --bg-rail-active: #FFFFFF;
-  --border-rail: #E5E3DB;
+  --bg-rail: #FCE8EB;
+  --bg-rail-hover: #F9DCE1;
+  --bg-rail-active: #F7CFD8;
+  --border-rail: #F3D1D8;
 
-  --status-success-fg: #1F5E3B;
-  --status-success-bg: #ECF4EE;
-  --status-success-border: #C9DFCF;
+  --accent-primary: #E87591;
+  --accent-hover: #D96280;
+  --accent-fg: #FFFFFF;
+  --accent-soft: #FCE4E9;
+  --accent-soft-fg: #B54360;
 
-  --status-warning-fg: #875812;
-  --status-warning-bg: #F9F2E4;
-  --status-warning-border: #E7D5B0;
+  --status-success-fg: #216140;
+  --status-success-bg: #EFF7F1;
+  --status-success-border: #CDE3D4;
 
-  --status-danger-fg: #992F2B;
-  --status-danger-bg: #FAECEB;
-  --status-danger-border: #E8C5C2;
+  --status-warning-fg: #8C5917;
+  --status-warning-bg: #FDF3E7;
+  --status-warning-border: #ECD6B7;
+
+  --status-danger-fg: #A6353B;
+  --status-danger-bg: #FCEEEF;
+  --status-danger-border: #F0C6CA;
 }
 
 .dark {
-  --bg-primary: #111111;
-  --bg-secondary: #181817;
-  --bg-sidebar: #0B0B0A;
-  --bg-muted: #201F1D;
-  --bg-hover: #262522;
+  --bg-primary: #1A1214;
+  --bg-secondary: #241A1C;
+  --bg-sidebar: #120D0E;
+  --bg-muted: #2B1F22;
+  --bg-hover: #332529;
 
-  --fg-primary: #F4F3EE;
-  --fg-secondary: #98968F;
-  --fg-muted: #6E6C66;
-  --fg-on-dark: #F4F3EE;
-  --fg-on-dark-muted: #8E8C86;
+  --fg-primary: #FAEEEF;
+  --fg-secondary: #C4A7AB;
+  --fg-muted: #91777B;
+  --fg-on-dark: #FAEEEF;
+  --fg-on-dark-muted: #A88D91;
 
-  --border-primary: #272623;
-  --border-strong: #373531;
-  --border-sidebar: #1E1D1B;
+  --border-primary: #3A2A2E;
+  --border-strong: #523C42;
+  --border-sidebar: #2E2124;
 
-  --bg-rail: #161615;
-  --bg-rail-hover: #21201E;
-  --bg-rail-active: #252422;
-  --border-rail: #242320;
+  --bg-rail: #201618;
+  --bg-rail-hover: #2C1E22;
+  --bg-rail-active: #3A252B;
+  --border-rail: #352428;
 
-  --status-success-fg: #75C896;
-  --status-success-bg: rgba(117, 200, 150, 0.11);
-  --status-success-border: rgba(117, 200, 150, 0.24);
+  --accent-primary: #E87591;
+  --accent-hover: #F08CA4;
+  --accent-fg: #FFFFFF;
+  --accent-soft: rgba(232, 117, 145, 0.16);
+  --accent-soft-fg: #F7A6BA;
 
-  --status-warning-fg: #E2B362;
-  --status-warning-bg: rgba(226, 179, 98, 0.11);
-  --status-warning-border: rgba(226, 179, 98, 0.24);
+  --status-success-fg: #7AD19D;
+  --status-success-bg: rgba(122, 209, 157, 0.11);
+  --status-success-border: rgba(122, 209, 157, 0.24);
 
-  --status-danger-fg: #E3817C;
-  --status-danger-bg: rgba(227, 129, 124, 0.11);
-  --status-danger-border: rgba(227, 129, 124, 0.24);
+  --status-warning-fg: #E6B96B;
+  --status-warning-bg: rgba(230, 185, 107, 0.11);
+  --status-warning-border: rgba(230, 185, 107, 0.24);
+
+  --status-danger-fg: #EB8A90;
+  --status-danger-bg: rgba(235, 138, 144, 0.11);
+  --status-danger-border: rgba(235, 138, 144, 0.24);
 }
 
 @theme inline {
@@ -126,6 +138,38 @@ body {
 
 /* Accessible keyboard focus ring */
 :focus-visible {
-  outline: 2px solid var(--fg-primary);
+  outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
+}
+
+@keyframes sakura-petal-fall {
+  0% {
+    transform: translate3d(0, -5vh, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(18px, 24vh, 0) rotate(55deg);
+  }
+  50% {
+    transform: translate3d(-14px, 52vh, 0) rotate(125deg);
+  }
+  75% {
+    transform: translate3d(16px, 79vh, 0) rotate(210deg);
+  }
+  100% {
+    transform: translate3d(-10px, 108vh, 0) rotate(285deg);
+  }
+}
+
+.sakura-petal {
+  animation-name: sakura-petal-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sakura-petal {
+    animation: none;
+    display: none;
+  }
 }

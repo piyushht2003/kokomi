@@ -15,7 +15,7 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
   muted:
     "bg-[var(--bg-muted)] text-[var(--fg-secondary)] border-transparent",
   solid:
-    "bg-[var(--fg-primary)] text-[var(--bg-primary)] border-transparent",
+    "bg-[var(--accent-primary)] text-[var(--accent-fg)] border-transparent",
   success:
     "bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]",
   warning:

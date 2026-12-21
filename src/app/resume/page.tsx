@@ -123,13 +123,13 @@ export default function ResumeProfilePage() {
       <ResumeUploadCard />
 
       {/* Main Editable Candidate Profile */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.05fr_1.35fr]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1.35fr)]">
+        <div className="min-w-0 space-y-6">
           <PersonalInfoSection />
           <SkillsSection />
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <ExperienceSection />
           <EducationSection />
           <ProjectsSection />

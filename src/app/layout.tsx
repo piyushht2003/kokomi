@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-[var(--bg-primary)] text-[var(--fg-primary)]">
+      <body className="min-h-full bg-[var(--bg-primary)] text-[var(--fg-primary)]" suppressHydrationWarning>
         <KokomiProvider>
           <AppShell>{children}</AppShell>
         </KokomiProvider>

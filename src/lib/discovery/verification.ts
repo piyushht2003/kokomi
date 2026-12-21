@@ -117,11 +117,18 @@ export function assessJobLegitimacy(
     );
   }
 
-  // 4. Check known major company impersonation
+  // 4. Check known major company impersonation (social posting origin links like linkedin.com/x.com without external apply URL are NOT spoofed apply hosts)
   const knownCompany = KNOWN_OFFICIAL_DOMAINS.find((k) =>
     k.companyCue.test(listing.company)
   );
-  if (knownCompany && applyHost) {
+  const isSocialHost =
+    applyHost === "linkedin.com" ||
+    applyHost.endsWith(".linkedin.com") ||
+    applyHost === "x.com" ||
+    applyHost === "twitter.com" ||
+    applyHost === "reddit.com" ||
+    applyHost === "news.ycombinator.com";
+  if (knownCompany && applyHost && !isSocialHost) {
     const isOfficialHost = knownCompany.allowedDomains.some((dom) =>
       hostMatches(applyHost, dom)
     );

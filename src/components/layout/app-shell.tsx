@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { KokomiMark, KokomiWordmark } from "@/components/brand/kokomi-logo";
+import { SakuraDecor } from "@/components/brand/sakura-decor";
 import { useKokomi } from "@/context/kokomi-context";
 
 interface NavItem {
@@ -182,7 +183,7 @@ function UnifiedSidebarContent({
             onClick={() => void handleNewChat()}
             title="New chat"
             aria-label="New chat"
-            className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-rail)] bg-[var(--bg-rail-active)] text-[var(--fg-primary)] shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-colors hover:border-[var(--border-strong)]"
+            className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-rail)] bg-[var(--accent-soft)] text-[var(--accent-soft-fg)] shadow-[0_1px_1px_rgba(73,51,51,0.03)] transition-colors hover:bg-[var(--bg-rail-active)]"
           >
             <SquarePen className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -200,7 +201,7 @@ function UnifiedSidebarContent({
                 aria-label={item.label}
                 className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
                   active
-                    ? "bg-[var(--bg-rail-active)] text-[var(--fg-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border-rail)]"
+                    ? "bg-[var(--bg-rail-active)] text-[var(--accent-soft-fg)] shadow-[0_1px_2px_rgba(73,51,51,0.04)] ring-1 ring-[var(--border-rail)]"
                     : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)] hover:text-[var(--fg-primary)]"
                 }`}
               >
@@ -242,7 +243,7 @@ function UnifiedSidebarContent({
             href="/resume"
             title={profile.fullName || "Candidate Profile"}
             aria-label="Candidate Profile"
-            className="mt-1 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-rail)] bg-[var(--bg-rail-active)] font-mono text-[11px] font-medium text-[var(--fg-primary)] hover:border-[var(--border-strong)]"
+            className="mt-1 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-rail)] bg-[var(--accent-soft)] font-mono text-[11px] font-semibold text-[var(--accent-soft-fg)] hover:border-[var(--border-strong)]"
           >
             {initials}
           </Link>
@@ -293,9 +294,9 @@ function UnifiedSidebarContent({
           <button
             type="button"
             onClick={() => void handleNewChat()}
-            className="flex h-9 w-full items-center gap-2 rounded-lg border border-[var(--border-rail)] bg-[var(--bg-rail-active)] px-3 text-[13px] font-medium text-[var(--fg-primary)] shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-colors hover:border-[var(--border-strong)]"
+            className="flex h-9 w-full items-center gap-2 rounded-lg border border-[var(--border-rail)] bg-[var(--accent-soft)] px-3 text-[13px] font-medium text-[var(--fg-primary)] shadow-[0_1px_1px_rgba(73,51,51,0.03)] transition-colors hover:bg-[var(--bg-rail-active)]"
           >
-            <SquarePen className="h-3.5 w-3.5 text-[var(--fg-secondary)]" />
+            <SquarePen className="h-3.5 w-3.5 text-[var(--accent-soft-fg)]" />
             <span>New chat</span>
           </button>
         </div>
@@ -311,7 +312,7 @@ function UnifiedSidebarContent({
                 onClick={onCloseMobile}
                 className={`flex h-8 items-center justify-between rounded-lg px-2.5 text-[13px] transition-colors ${
                   active
-                    ? "bg-[var(--bg-rail-active)] font-medium text-[var(--fg-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border-rail)]"
+                    ? "bg-[var(--bg-rail-active)] font-medium text-[var(--accent-soft-fg)] shadow-[0_1px_2px_rgba(73,51,51,0.04)] ring-1 ring-[var(--border-rail)]"
                     : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)] hover:text-[var(--fg-primary)]"
                 }`}
               >
@@ -356,7 +357,7 @@ function UnifiedSidebarContent({
                       onClick={onCloseMobile}
                       className={`flex h-8 items-center justify-between rounded-lg px-2.5 text-[12.5px] transition-colors ${
                         active
-                          ? "bg-[var(--bg-rail-active)] font-medium text-[var(--fg-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border-rail)]"
+                          ? "bg-[var(--bg-rail-active)] font-medium text-[var(--accent-soft-fg)] shadow-[0_1px_2px_rgba(73,51,51,0.04)] ring-1 ring-[var(--border-rail)]"
                           : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)] hover:text-[var(--fg-primary)]"
                       }`}
                     >
@@ -400,7 +401,7 @@ function UnifiedSidebarContent({
                     key={c.id}
                     className={`group flex h-8 items-center justify-between gap-1 rounded-lg px-2.5 text-[12.5px] transition-colors ${
                       isSelected
-                        ? "bg-[var(--bg-rail-active)] font-medium text-[var(--fg-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border-rail)]"
+                        ? "bg-[var(--bg-rail-active)] font-medium text-[var(--accent-soft-fg)] shadow-[0_1px_2px_rgba(73,51,51,0.04)] ring-1 ring-[var(--border-rail)]"
                         : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)] hover:text-[var(--fg-primary)]"
                     }`}
                   >
@@ -435,7 +436,7 @@ function UnifiedSidebarContent({
             onClick={onCloseMobile}
             className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-0.5 transition-colors hover:opacity-80"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border-rail)] bg-[var(--bg-rail-active)] font-mono text-[11px] font-medium text-[var(--fg-primary)]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border-rail)] bg-[var(--accent-soft)] font-mono text-[11px] font-semibold text-[var(--accent-soft-fg)]">
               {initials}
             </span>
             <span className="truncate text-[12.5px] font-medium text-[var(--fg-primary)]">
@@ -499,14 +500,16 @@ function MainWorkspaceFrame({
 
   if (pathname === "/") {
     return (
-      <main className={`transition-[padding] duration-200 ease-out ${leftPad}`}>
-        <div className="h-[calc(100dvh-56px)] w-full lg:h-dvh">{children}</div>
+      <main className={`relative z-10 min-w-0 transition-[padding] duration-200 ease-out ${leftPad}`}>
+        <SakuraDecor collapsed={collapsed} />
+        <div className="relative z-10 h-[calc(100dvh-56px)] w-full min-w-0 lg:h-dvh">{children}</div>
       </main>
     );
   }
   return (
-    <main className={`transition-[padding] duration-200 ease-out ${leftPad}`}>
-      <div className="mx-auto w-full max-w-[1160px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
+    <main className={`relative z-10 min-w-0 transition-[padding] duration-200 ease-out ${leftPad}`}>
+      <SakuraDecor subtle collapsed={collapsed} />
+      <div className="relative z-10 mx-auto w-full min-w-0 max-w-[1160px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
         {children}
       </div>
     </main>
@@ -542,7 +545,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .toUpperCase() || "KO";
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--fg-primary)]">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg-primary)] text-[var(--fg-primary)]">
       {/* Desktop Unified Collapsible Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden border-r border-[var(--border-rail)] transition-[width] duration-200 ease-out lg:block ${
@@ -588,7 +591,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           <Link
             href="/resume"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-rail)] bg-[var(--bg-rail-active)] font-mono text-[11px] font-medium text-[var(--fg-primary)]"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-rail)] bg-[var(--accent-soft)] font-mono text-[11px] font-semibold text-[var(--accent-soft-fg)]"
           >
             {initials}
           </Link>

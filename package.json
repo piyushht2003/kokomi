@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/chat-routing.test.cjs tests/public-contacts.test.cjs tests/vacancy-resolver.test.cjs tests/conversation-ai.test.cjs tests/snov.test.cjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

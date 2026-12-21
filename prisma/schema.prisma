@@ -191,8 +191,9 @@ model DiscoveredJob {
   updatedAt               DateTime  @updatedAt
 
   verificationLogs    VerificationLog[]
-  companyTrust        CompanyTrust?        @relation(fields: [companyTrustId], references: [id], onDelete: SetNull)
+  companyTrust        CompanyTrust?                @relation(fields: [companyTrustId], references: [id], onDelete: SetNull)
   trackedApplications TrackedApplication[]
+  linkedinDossier     LinkedInIntelligenceDossier?
 }
 
 model VerificationLog {
@@ -318,4 +319,17 @@ model ChatMessage {
   createdAt       DateTime         @default(now())
 
   conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model LinkedInIntelligenceDossier {
+  id                   String   @id @default(cuid())
+  discoveredJobId      String   @unique
+  canonicalLinkedinUrl String
+  linkedinJobId        String   @default("")
+  reportJson           String   @default("{}")
+  lastResearchedAt     DateTime @default(now())
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  job DiscoveredJob @relation(fields: [discoveredJobId], references: [id], onDelete: Cascade)
 }

@@ -276,7 +276,7 @@ export async function inspectAndSaveJobUrl(
   } else if (!description && platform === "linkedin") {
     blockedOrEmptyRemotePage = true;
     accessNote =
-      "LinkedIn restricts automated page reads without bypassing access controls. Paste the job title, company, and job description text below so KOKOMI can analyze fit, verify legitimacy, and check contacts.";
+      "LinkedIn restricts automated page reads without bypassing access controls. Paste the job title, company, and description below to verify fit and contacts.";
   } else if (!description) {
     try {
       const res = await fetchWithTimeout(

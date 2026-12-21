@@ -1,29 +1,28 @@
 import { z } from "zod";
 import { handleApiError, jsonError } from "@/lib/api-utils";
 import { handleChatTurn } from "@/lib/chat/orchestrator";
+import { CHAT_ACTIONS } from "@/lib/chat/intent";
 import {
   appendChatMessage,
   getChatConversationDetail,
 } from "@/lib/chat/service";
 
 const TurnSchema = z.object({
-  message: z.string().max(12000).default(""),
-  action: z
-    .enum([
-      "message",
-      "paste_url",
-      "resume_attached",
-      "confirm_onboarding",
-      "find_recruiter",
-      "draft_email",
-      "interview_prep",
-      "track_application",
-    ])
-    .optional(),
+  message: z.string().max(16000).default(""),
+  action: z.enum(CHAT_ACTIONS).optional(),
   url: z.string().optional(),
   manualDescription: z.string().optional(),
+  screenshotBase64: z.string().max(4_500_000).optional(),
+  screenshotMimeType: z.string().optional(),
+  screenshotName: z.string().optional(),
   jobTitle: z.string().optional(),
   company: z.string().optional(),
+  locationHint: z.string().optional(),
+  posterName: z.string().optional(),
+  posterRole: z.string().optional(),
+  posterLinkedinUrl: z.string().optional(),
+  officialApplyUrl: z.string().optional(),
+  tone: z.enum(["concise", "professional", "short", "warm"]).optional(),
   fileName: z.string().optional(),
   jobId: z.string().optional(),
   warnings: z.array(z.string()).optional(),
@@ -69,23 +68,21 @@ export async function POST(
       async start(controller) {
         try {
           controller.enqueue(formatSse("user_message", { userMessage }));
+          let streamed = false;
 
           const turn = await handleChatTurn(
             { ...parsed, message: userDisplayText },
             conv.context,
-            isFirstMessage
+            isFirstMessage,
+            conv.messages.map(({ role, content }) => ({ role, content })),
+            (delta) => {
+              streamed = true;
+              controller.enqueue(formatSse("chunk", { delta }));
+            }
           );
 
-          // Progressive token chunking for clean ChatGPT-style streaming UX
-          const tokens = turn.replyText.split(/(\s+)/);
-          const batchSize = 4;
-          for (let i = 0; i < tokens.length; i += batchSize) {
-            const delta = tokens.slice(i, i + batchSize).join("");
-            if (delta) {
-              controller.enqueue(formatSse("chunk", { delta }));
-              await new Promise((r) => setTimeout(r, 14));
-            }
-          }
+          // Workflow results arrive as a single chunk. Gemini replies stream as received.
+          if (!streamed && turn.replyText) controller.enqueue(formatSse("chunk", { delta: turn.replyText }));
 
           const assistantMessage = await appendChatMessage({
             conversationId: id,

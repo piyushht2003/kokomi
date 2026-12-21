@@ -3,84 +3,45 @@ import React from "react";
 interface KokomiMarkProps {
   size?: number;
   framed?: boolean;
-  tone?: "auto" | "obsidian-on-ivory" | "ivory-on-obsidian";
+  tone?: "auto" | "obsidian-on-ivory" | "ivory-on-obsidian" | "sakura";
   className?: string;
 }
 
+const PETAL_PATH =
+  "M0 -2.1 C-2.8 -4.8 -4.2 -8.6 -2.5 -11.4 C-1.6 -12.3 -0.7 -11.5 0 -10.1 C0.7 -11.5 1.6 -12.3 2.5 -11.4 C4.2 -8.6 2.8 -4.8 0 -2.1 Z";
+
 /**
- * Custom geometric brand mark combining lowercase `k`, `o`, and an upward
- * opportunity dot. Crisp from 16px favicons up to large brand headers.
+ * Custom minimalist cherry-blossom brand mark crafted to stay crisp from
+ * 16px favicons up to large brand headers.
  */
 export function KokomiMark({
   size = 24,
   framed = false,
-  tone = "auto",
+  tone = "sakura",
   className = "",
 }: KokomiMarkProps) {
   const frameFill =
     tone === "ivory-on-obsidian"
-      ? "#111111"
+      ? "#241A1C"
       : tone === "obsidian-on-ivory"
-        ? "#F7F6F2"
-        : "var(--fg-primary)";
+        ? "#FFF9F5"
+        : "#FCE8EB";
 
-  const strokeAndFill =
+  const frameStroke =
+    tone === "ivory-on-obsidian" ? "#3A2A2E" : "#F3D1D8";
+
+  const petalColor =
     tone === "ivory-on-obsidian"
-      ? framed
-        ? "#F7F6F2"
-        : "#F7F6F2"
+      ? "#F5A4B8"
       : tone === "obsidian-on-ivory"
-        ? framed
-          ? "#171717"
-          : "#171717"
-        : framed
-          ? "var(--bg-primary)"
-          : "currentColor";
+        ? "#E87591"
+        : tone === "auto"
+          ? "#E87591"
+          : "#E87591";
 
-  if (framed) {
-    return (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 32 32"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className={className}
-        aria-hidden="true"
-      >
-        <rect
-          width="32"
-          height="32"
-          rx="8"
-          fill={tone === "obsidian-on-ivory" ? "#F7F6F2" : frameFill}
-          stroke={tone === "obsidian-on-ivory" ? "#E8E6E0" : "none"}
-        />
-        <rect
-          x="4.5"
-          y="7"
-          width="3.4"
-          height="18"
-          rx="1.7"
-          fill={strokeAndFill}
-        />
-        <path
-          d="M12.8 13.4L8.3 18L13 23.4"
-          stroke={strokeAndFill}
-          strokeWidth="3.3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="21.4"
-          cy="19"
-          r="4.2"
-          stroke={strokeAndFill}
-          strokeWidth="3.3"
-        />
-        <circle cx="24.8" cy="9.6" r="1.9" fill={strokeAndFill} />
-      </svg>
-    );
-  }
+  const centerKnockout = framed ? frameFill : "var(--bg-primary)";
+  const centerDot =
+    tone === "ivory-on-obsidian" ? "#FFF9F5" : "#B54360";
 
   return (
     <svg
@@ -92,22 +53,28 @@ export function KokomiMark({
       className={className}
       aria-hidden="true"
     >
-      <rect x="3.5" y="6" width="3.6" height="20" rx="1.8" fill={strokeAndFill} />
-      <path
-        d="M12.6 13L7.6 18.2L12.8 24.2"
-        stroke={strokeAndFill}
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        cx="22.1"
-        cy="19.5"
-        r="4.6"
-        stroke={strokeAndFill}
-        strokeWidth="3.5"
-      />
-      <circle cx="25.6" cy="9.1" r="2.1" fill={strokeAndFill} />
+      {framed && (
+        <rect
+          x="0.5"
+          y="0.5"
+          width="31"
+          height="31"
+          rx="7.5"
+          fill={frameFill}
+          stroke={frameStroke}
+        />
+      )}
+      <g transform="translate(16 16)">
+        <g fill={petalColor}>
+          <path d={PETAL_PATH} transform="rotate(0)" />
+          <path d={PETAL_PATH} transform="rotate(72)" />
+          <path d={PETAL_PATH} transform="rotate(144)" />
+          <path d={PETAL_PATH} transform="rotate(216)" />
+          <path d={PETAL_PATH} transform="rotate(288)" />
+        </g>
+        <circle r="2.7" fill={centerKnockout} />
+        <circle r="1.25" fill={centerDot} />
+      </g>
     </svg>
   );
 }
@@ -116,7 +83,7 @@ interface KokomiWordmarkProps {
   showMark?: boolean;
   framedMark?: boolean;
   size?: "sm" | "md" | "lg";
-  tone?: "auto" | "obsidian-on-ivory" | "ivory-on-obsidian";
+  tone?: "auto" | "obsidian-on-ivory" | "ivory-on-obsidian" | "sakura";
   className?: string;
 }
 
@@ -127,8 +94,8 @@ const SIZE_CONFIG = {
 } as const;
 
 /**
- * Primary lowercase `kokomi.` lockup with subtle rounded tracking and
- * balanced geometric symbol.
+ * Primary lowercase `kokomi.` lockup pairing the sakura blossom emblem with
+ * deep espresso-brown typography.
  */
 export function KokomiWordmark({
   showMark = true,
@@ -140,10 +107,10 @@ export function KokomiWordmark({
   const cfg = SIZE_CONFIG[size];
   const textColor =
     tone === "ivory-on-obsidian"
-      ? "text-[#F7F6F2]"
+      ? "text-[#FFF9F5]"
       : tone === "obsidian-on-ivory"
-        ? "text-[#171717]"
-        : "text-current";
+        ? "text-[#493333]"
+        : "text-[var(--fg-primary)]";
 
   return (
     <span
@@ -157,7 +124,7 @@ export function KokomiWordmark({
         className={`${cfg.text} font-semibold leading-none tracking-[-0.045em] font-sans`}
       >
         kokomi
-        <span className="opacity-70">.</span>
+        <span className="text-[var(--accent-primary)]">.</span>
       </span>
     </span>
   );

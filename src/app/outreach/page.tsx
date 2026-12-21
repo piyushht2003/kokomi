@@ -204,9 +204,9 @@ function OutreachWorkspace() {
           actionHref="/discover"
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           {/* Draft List */}
-          <div className="space-y-2.5">
+          <div className="min-w-0 space-y-2.5">
             {visibleList.map((item) => {
               const job = jobs.find((j) => j.id === item.jobId);
               const disc = allDiscovered.find((d) => d.id === item.jobId);
@@ -363,7 +363,7 @@ function OutreachWorkspace() {
                           approved: e.target.checked,
                         })
                       }
-                      className="mt-0.5 h-4 w-4 accent-[#171717]"
+                      className="mt-0.5 h-4 w-4 accent-[var(--accent-primary)]"
                     />
                     <span className="leading-relaxed text-[var(--fg-primary)]">
                       I have reviewed the recipient address, matched skills, and

@@ -230,8 +230,8 @@ export default function ApplicationsPage() {
           })}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.35fr_1fr]">
-          <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-3">
             {filteredApps.map((app) => {
               const isSelected = selectedApp?.id === app.id;
               return (

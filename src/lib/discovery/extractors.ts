@@ -196,9 +196,11 @@ export function extractEligibilityMetadata(
     const years = m[1].match(/202[3-8]/g) ?? [];
     years.forEach((y) => batchMatches.add(y));
   }
-  const inlineBatchRegex = /\b(202[4-7])\s*(?:batch|graduates?|passouts?)\b/gi;
+  const inlineBatchRegex =
+    /\b((?:202[3-8](?:\s*[,/&and\s-]+\s*202[3-8])*))\s*(?:batch(?:es)?|graduates?|passouts?)\b/gi;
   while ((m = inlineBatchRegex.exec(text)) !== null) {
-    batchMatches.add(m[1]);
+    const years = m[1].match(/202[3-8]/g) ?? [];
+    years.forEach((y) => batchMatches.add(y));
   }
 
   // Degree requirements (require strict word boundaries and dot in B.E / M.E to avoid matching "be"/"me")

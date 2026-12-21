@@ -22,8 +22,14 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import {
+  LinkedInIntelligenceCard,
+  LinkedInManualPromptCard,
+  type LinkedInChatActionHandlers,
+} from "@/components/chat/linkedin-intelligence-card";
 import { MatchPill } from "@/components/ui/match-pill";
 import { useKokomi } from "@/context/kokomi-context";
+import { formatCompactUrl } from "@/lib/url-display";
 import type {
   ChatAttachment,
   DiscoveredOpportunity,
@@ -32,26 +38,7 @@ import type {
   WorkMode,
 } from "@/types/kokomi";
 
-export interface ChatAttachmentHandlers {
-  onSendAction: (payload: {
-    message: string;
-    action?:
-      | "message"
-      | "paste_url"
-      | "resume_attached"
-      | "confirm_onboarding"
-      | "find_recruiter"
-      | "draft_email"
-      | "interview_prep"
-      | "track_application";
-    url?: string;
-    manualDescription?: string;
-    jobTitle?: string;
-    company?: string;
-    jobId?: string;
-  }) => Promise<void>;
-  busy: boolean;
-}
+export type ChatAttachmentHandlers = LinkedInChatActionHandlers;
 
 function RecruiterSection({ lookup }: { lookup: RecruiterLookupResult }) {
   const { notify } = useKokomi();
@@ -81,7 +68,7 @@ function RecruiterSection({ lookup }: { lookup: RecruiterLookupResult }) {
         </Badge>
       </div>
 
-      <p className="text-xs leading-relaxed text-[var(--fg-secondary)]">
+      <p className="break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-[var(--fg-secondary)]">
         {lookup.summaryNote}
       </p>
 
@@ -112,20 +99,20 @@ function RecruiterSection({ lookup }: { lookup: RecruiterLookupResult }) {
               </div>
               {f.email && (
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="font-mono text-[var(--fg-primary)]">
+                  <span className="min-w-0 flex-1 break-all font-mono text-[var(--fg-primary)]">
                     {f.email}
                   </span>
                   <button
                     type="button"
                     onClick={() => void copyText("recruiter email", f.email)}
-                    className="inline-flex items-center gap-1 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--border-strong)]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--border-strong)]"
                   >
                     <Copy className="h-3 w-3" />
                     Copy
                   </button>
                 </div>
               )}
-              <p className="mt-1.5 text-[11px] text-[var(--fg-secondary)]">
+              <p className="mt-1.5 break-words [overflow-wrap:anywhere] text-[11px] text-[var(--fg-secondary)]">
                 {f.notes}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px]">
@@ -133,9 +120,10 @@ function RecruiterSection({ lookup }: { lookup: RecruiterLookupResult }) {
                   href={f.sourceUrl}
                   target="_blank"
                   rel="noreferrer"
+                  title={f.sourceUrl}
                   className="inline-flex items-center gap-1 font-medium text-[var(--fg-primary)] hover:underline"
                 >
-                  Source: {f.sourceLabel}
+                  Source: {f.sourceLabel || formatCompactUrl(f.sourceUrl)}
                   <ExternalLink className="h-3 w-3" />
                 </a>
                 {f.profileUrl && f.profileUrl !== f.sourceUrl && (
@@ -182,7 +170,7 @@ function ChatJobCard({
             )}
             <Link
               href={`/discover/opportunities/${opp.id}`}
-              className="text-sm font-semibold tracking-tight text-[var(--fg-primary)] hover:underline"
+              className="break-words [overflow-wrap:anywhere] text-sm font-semibold tracking-tight text-[var(--fg-primary)] hover:underline"
             >
               {opp.title}
             </Link>
@@ -262,7 +250,7 @@ function ChatJobCard({
 
       {/* Why it matches & Skills */}
       {opp.relevanceReasons.length > 0 && (
-        <p className="text-xs leading-relaxed text-[var(--fg-secondary)]">
+        <p className="break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-[var(--fg-secondary)]">
           <span className="font-medium text-[var(--fg-primary)]">Fit: </span>
           {opp.relevanceReasons.join(" ")}
         </p>
@@ -519,11 +507,11 @@ function ResumeOnboardingCard({
   return (
     <Card className="space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold text-[var(--fg-primary)]">
+        <div className="min-w-0 flex-1">
+          <p className="break-words [overflow-wrap:anywhere] text-xs font-semibold text-[var(--fg-primary)]">
             Resume &amp; Profile Confirmation · {attachment.fileName}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--fg-secondary)]">
+          <p className="mt-0.5 break-words [overflow-wrap:anywhere] text-[11px] text-[var(--fg-secondary)]">
             {attachment.summaryNote}
           </p>
         </div>
@@ -625,7 +613,7 @@ function ResumeOnboardingCard({
                   type="checkbox"
                   checked={fresher}
                   onChange={(e) => setFresher(e.target.checked)}
-                  className="h-4 w-4 accent-[#171717]"
+                  className="h-4 w-4 accent-[var(--accent-primary)]"
                 />
                 <span className="text-[11px] text-[var(--fg-primary)]">
                   Apply as fresher / recent grad
@@ -755,7 +743,7 @@ function EmailDraftAttachmentCard({
 }: {
   att: Extract<ChatAttachment, { type: "email_draft" }>;
 }) {
-  const { notify, createDraftFromDiscoveredJob } = useKokomi();
+  const { notify, createDraftFromDiscoveredJob, settings } = useKokomi();
   const router = useRouter();
   const [subject, setSubject] = useState(att.subject);
   const [body, setBody] = useState(att.body);
@@ -799,18 +787,38 @@ function EmailDraftAttachmentCard({
   return (
     <Card className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Mail className="h-4 w-4 text-[var(--fg-secondary)]" />
-          <p className="text-xs font-semibold text-[var(--fg-primary)]">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Mail className="h-4 w-4 shrink-0 text-[var(--fg-secondary)]" />
+          <p className="break-words [overflow-wrap:anywhere] text-xs font-semibold text-[var(--fg-primary)]">
             Personalized Draft · {att.company} ({att.title})
           </p>
         </div>
-        <Badge tone={approved ? "success" : "warning"}>
-          {approved ? "Approved for Outreach" : "Needs Explicit Approval"}
-        </Badge>
+        <div className="flex items-center gap-1.5">
+          {att.confidenceLabel && (
+            <Badge
+              tone={
+                att.confidenceLabel === "Verified public source"
+                  ? "success"
+                  : att.confidenceLabel === "Unconfirmed"
+                    ? "warning"
+                    : "muted"
+              }
+            >
+              {att.confidenceLabel}
+            </Badge>
+          )}
+          <Badge tone={approved ? "success" : "warning"}>
+            {approved ? "Approved for Outreach" : "Needs Explicit Approval"}
+          </Badge>
+        </div>
       </div>
-      <p className="text-[11px] text-[var(--fg-secondary)]">
+      <p className="break-words [overflow-wrap:anywhere] text-[11px] text-[var(--fg-secondary)]">
         {att.recipientNote}
+      </p>
+      <p className="text-[10.5px] text-[var(--fg-muted)]">
+        {settings.gmailConnectedPreview && settings.gmailAddress
+          ? `Gmail connected preview (${settings.gmailAddress}) — requires explicit approval in Email Outreach before sending.`
+          : "Gmail not connected yet — copy draft or review & send after configuring Email Outreach."}
       </p>
       <input
         type="text"
@@ -832,7 +840,7 @@ function EmailDraftAttachmentCard({
             type="checkbox"
             checked={approved}
             onChange={(e) => setApproved(e.target.checked)}
-            className="h-4 w-4 accent-[#171717]"
+            className="h-4 w-4 accent-[var(--accent-primary)]"
           />
           I reviewed and approve this message
         </label>
@@ -931,12 +939,12 @@ export function ChatAttachmentsRenderer({
   if (attachments.length === 0) return null;
 
   return (
-    <div className="mt-3 space-y-3">
+    <div className="mt-3 min-w-0 space-y-3">
       {attachments.map((att, idx) => {
         if (att.type === "jobs") {
           return (
-            <div key={idx} className="space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--fg-secondary)]">
+            <div key={idx} className="min-w-0 space-y-2.5">
+              <p className="break-words [overflow-wrap:anywhere] font-mono text-[11px] uppercase tracking-wider text-[var(--fg-secondary)]">
                 {att.title} ({att.jobs.length})
               </p>
               {att.jobs.map((opp, jobIdx) => (
@@ -951,14 +959,47 @@ export function ChatAttachmentsRenderer({
           );
         }
 
+        if (att.type === "linkedin_manual_prompt") {
+          return (
+            <LinkedInManualPromptCard
+              key={idx}
+              att={att}
+              handlers={handlers}
+            />
+          );
+        }
+
+        if (att.type === "linkedin_intelligence") {
+          return (
+            <LinkedInIntelligenceCard
+              key={idx}
+              report={att.report}
+              screenshotPreviewName={att.screenshotPreviewName}
+              handlers={handlers}
+            />
+          );
+        }
+
         if (att.type === "job_inspection") {
           if (att.needsManualDescription) {
             return (
               <Card key={idx} className="space-y-3 p-4">
-                <p className="text-xs font-semibold text-[var(--fg-primary)]">
-                  Manual Job Description Input · {att.submittedUrl}
-                </p>
-                <p className="text-xs text-[var(--fg-secondary)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[var(--fg-primary)]">
+                    Manual Job Description Input
+                  </p>
+                  <a
+                    href={att.submittedUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={att.submittedUrl}
+                    className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-soft-fg)] hover:border-[var(--accent-primary)] hover:underline"
+                  >
+                    <span className="truncate">{formatCompactUrl(att.submittedUrl)}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" />
+                  </a>
+                </div>
+                <p className="break-words [overflow-wrap:anywhere] text-xs text-[var(--fg-secondary)]">
                   {att.accessNote}
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -989,7 +1030,7 @@ export function ChatAttachmentsRenderer({
                   disabled={handlers.busy || manualText.trim().length < 20}
                   onClick={() =>
                     void handlers.onSendAction({
-                      message: `Analyze pasted description for ${att.submittedUrl}`,
+                      message: `Analyze pasted description (${formatCompactUrl(att.submittedUrl)})`,
                       action: "paste_url",
                       url: att.submittedUrl,
                       jobTitle: manualTitle,
@@ -997,7 +1038,7 @@ export function ChatAttachmentsRenderer({
                       manualDescription: manualText,
                     })
                   }
-                  className="rounded-lg bg-[var(--fg-primary)] px-3.5 py-2 text-xs font-medium text-[var(--bg-primary)] disabled:opacity-50"
+                  className="rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
                 >
                   Analyze Pasted Description
                 </button>
@@ -1015,9 +1056,9 @@ export function ChatAttachmentsRenderer({
                   <p className="font-semibold text-[var(--fg-primary)]">
                     Extracted Responsibilities
                   </p>
-                  <ul className="list-disc space-y-1 pl-4 text-[var(--fg-secondary)]">
+                  <ul className="list-disc space-y-1 break-words [overflow-wrap:anywhere] pl-4 text-[var(--fg-secondary)]">
                     {att.responsibilities.map((r, i) => (
-                      <li key={i}>{r}</li>
+                      <li key={i} className="break-words [overflow-wrap:anywhere]">{r}</li>
                     ))}
                   </ul>
                 </Card>
@@ -1106,10 +1147,10 @@ export function ChatAttachmentsRenderer({
                     key={i}
                     className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] p-2.5"
                   >
-                    <p className="font-medium text-[var(--fg-primary)]">
+                    <p className="break-words [overflow-wrap:anywhere] font-medium text-[var(--fg-primary)]">
                       {item.topic}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--fg-secondary)]">
+                    <p className="mt-0.5 break-words [overflow-wrap:anywhere] text-[11px] text-[var(--fg-secondary)]">
                       {item.reason}
                     </p>
                   </li>

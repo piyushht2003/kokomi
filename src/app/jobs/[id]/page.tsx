@@ -14,7 +14,7 @@ export default function JobDetailsPage() {
         <div className="space-y-6">
           <Skeleton className="h-5 w-36" />
           <Skeleton className="h-44 w-full rounded-xl" />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.55fr_1fr]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
             <Skeleton className="h-96 w-full rounded-xl" />
             <Skeleton className="h-72 w-full rounded-xl" />
           </div>

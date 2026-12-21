@@ -8,6 +8,7 @@ import {
   Bookmark,
   CalendarClock,
   Check,
+  ChevronRight,
   ExternalLink,
   MapPin,
   ShieldAlert,
@@ -24,7 +25,7 @@ import type {
   JobLegitimacyStatus,
 } from "@/types/kokomi";
 
-const PLATFORM_LABELS: Record<DiscoveryPlatform, string> = {
+export const PLATFORM_LABELS: Record<DiscoveryPlatform, string> = {
   x: "X (Twitter)",
   linkedin: "LinkedIn",
   reddit: "Reddit",
@@ -71,28 +72,190 @@ function eligibilityTone(verdict: EligibilityVerdict): BadgeTone {
   }
 }
 
+interface OpportunityCardProps {
+  opportunity: DiscoveredOpportunity;
+  compact?: boolean;
+  variant?: "card" | "split";
+  selected?: boolean;
+  onSelect?: (opportunity: DiscoveredOpportunity) => void;
+}
+
 export function OpportunityCard({
   opportunity,
   compact = false,
-}: {
-  opportunity: DiscoveredOpportunity;
-  compact?: boolean;
-}) {
+  variant = "card",
+  selected = false,
+  onSelect,
+}: OpportunityCardProps) {
   const { toggleSaveDiscoveredJob, profile } = useKokomi();
   const ver = verificationBadge(opportunity.verificationStatus);
   const VerIcon = ver.Icon;
   const hasConfirmedSkills = profile.skills.some((s) => s.confirmed);
 
-  const initials = opportunity.company
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("") || "KO";
+  const initials =
+    opportunity.company
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "KO";
 
   const postedDate = opportunity.postedAt
     ? opportunity.postedAt.slice(0, 10)
     : opportunity.discoveredAt.slice(0, 10);
+
+  if (variant === "split") {
+    return (
+      <article
+        onClick={() => onSelect?.(opportunity)}
+        className={`group min-w-0 cursor-pointer rounded-xl border p-4 transition-all duration-150 ${
+          selected
+            ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]/35 shadow-[0_2px_10px_rgba(232,117,145,0.12)] ring-1 ring-[var(--accent-primary)]/25"
+            : "border-[var(--border-primary)] bg-[var(--bg-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-secondary)]"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border font-mono text-[11px] font-semibold ${
+                selected
+                  ? "border-[var(--border-rail)] bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]"
+                  : "border-[var(--border-primary)] bg-[var(--bg-muted)] text-[var(--fg-primary)]"
+              }`}
+            >
+              {initials}
+            </div>
+            <div className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect?.(opportunity);
+                }}
+                aria-pressed={selected}
+                className="line-clamp-2 text-left text-[13.5px] font-semibold leading-snug tracking-tight text-[var(--fg-primary)] group-hover:text-[var(--accent-soft-fg)] focus:outline-none"
+              >
+                {opportunity.title}
+              </button>
+              <p className="mt-0.5 truncate text-xs text-[var(--fg-secondary)]">
+                <span className="font-medium text-[var(--fg-primary)]">
+                  {opportunity.company}
+                </span>
+                {" · "}
+                {opportunity.location || "Unspecified"}
+                {opportunity.workArrangement !== "Unspecified"
+                  ? ` (${opportunity.workArrangement})`
+                  : ""}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              void toggleSaveDiscoveredJob(opportunity.id);
+            }}
+            aria-label={
+              opportunity.isSaved
+                ? `Unsave ${opportunity.title}`
+                : `Save ${opportunity.title}`
+            }
+            aria-pressed={opportunity.isSaved}
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+              opportunity.isSaved
+                ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-fg)]"
+                : "border-[var(--border-primary)] bg-[var(--bg-primary)] text-[var(--fg-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--fg-primary)]"
+            }`}
+          >
+            <Bookmark
+              className="h-3 w-3"
+              fill={opportunity.isSaved ? "currentColor" : "none"}
+            />
+          </button>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <MatchPill
+            score={opportunity.relevanceScore}
+            hasProfileSkills={hasConfirmedSkills}
+            compact
+          />
+          <Badge tone={ver.tone}>
+            <VerIcon className="h-3 w-3" />
+            {ver.label}
+          </Badge>
+          <Badge
+            tone={
+              opportunity.indiaCompatibility === "india_location" ||
+              opportunity.indiaCompatibility === "remote_india_explicit"
+                ? "success"
+                : "muted"
+            }
+          >
+            {opportunity.indiaCompatibility === "india_location"
+              ? "India"
+              : opportunity.indiaCompatibility === "remote_india_explicit"
+                ? "Remote · India"
+                : "Outside India"}
+          </Badge>
+          <Badge tone={eligibilityTone(opportunity.eligibility.verdict)}>
+            {opportunity.eligibility.verdict}
+          </Badge>
+        </div>
+
+        {opportunity.matchedSkills.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1">
+            {opportunity.matchedSkills.slice(0, 3).map((skill) => (
+              <span
+                key={skill}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--fg-primary)]"
+              >
+                <Check className="h-2.5 w-2.5 text-[var(--status-success-fg)]" />
+                {skill}
+              </span>
+            ))}
+            {opportunity.matchedSkills.length > 3 && (
+              <span className="font-mono text-[10.5px] text-[var(--fg-secondary)]">
+                +{opportunity.matchedSkills.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border-primary)] pt-2 text-[11px] text-[var(--fg-secondary)]">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono">
+            <span className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[10.5px] text-[var(--fg-primary)]">
+              {PLATFORM_LABELS[opportunity.originalPlatform] ||
+                opportunity.originalPlatform}
+            </span>
+            <span>·</span>
+            <span className="tabular-nums">{postedDate}</span>
+            {(opportunity.expiresAt || opportunity.salary) && (
+              <>
+                <span>·</span>
+                <span className="truncate text-[var(--fg-primary)]">
+                  {opportunity.expiresAt
+                    ? `Due ${opportunity.expiresAt.slice(0, 10)}`
+                    : opportunity.salary}
+                </span>
+              </>
+            )}
+          </div>
+          <span
+            className={`inline-flex shrink-0 items-center gap-0.5 font-medium ${
+              selected
+                ? "text-[var(--accent-soft-fg)]"
+                : "text-[var(--fg-secondary)] group-hover:text-[var(--fg-primary)]"
+            }`}
+          >
+            Details
+            <ChevronRight className="h-3.5 w-3.5" />
+          </span>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <Card interactive className="flex flex-col justify-between p-5">
@@ -106,7 +269,7 @@ export function OpportunityCard({
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href={`/discover/opportunities/${opportunity.id}`}
-                  className="text-[15px] font-semibold leading-snug tracking-tight text-[var(--fg-primary)] hover:underline"
+                  className="break-words [overflow-wrap:anywhere] text-[15px] font-semibold leading-snug tracking-tight text-[var(--fg-primary)] hover:underline"
                 >
                   {opportunity.title}
                 </Link>
@@ -152,7 +315,7 @@ export function OpportunityCard({
               aria-pressed={opportunity.isSaved}
               className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
                 opportunity.isSaved
-                  ? "border-[var(--fg-primary)] bg-[var(--fg-primary)] text-[var(--bg-primary)]"
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-fg)]"
                   : "border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--fg-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--fg-primary)]"
               }`}
             >
@@ -236,7 +399,7 @@ export function OpportunityCard({
           )}
 
         {!compact && opportunity.description && (
-          <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-[var(--fg-secondary)]">
+          <p className="mt-3 line-clamp-2 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-[var(--fg-secondary)]">
             {opportunity.description}
           </p>
         )}
@@ -335,7 +498,7 @@ export function OpportunityCard({
             )}
           <Link
             href={`/discover/opportunities/${opportunity.id}`}
-            className="inline-flex items-center gap-1 rounded-md bg-[var(--fg-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--bg-primary)] hover:opacity-90"
+            className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]"
           >
             Prepare &amp; Apply
             <ArrowUpRight className="h-3.5 w-3.5" />

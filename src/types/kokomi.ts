@@ -531,6 +531,167 @@ export type OnboardingPreferenceGap =
   | "experienceLevel"
   | "education";
 
+export type LinkedInVacancyClassification =
+  | "Verified"
+  | "Needs further verification"
+  | "Excluded due to serious risk";
+
+export type EmailConfidenceLabel =
+  | "Verified public source"
+  | "Unconfirmed"
+  | "Unavailable";
+
+export interface CompanyReviewSourceEvidence {
+  sourceName: string;
+  sourceUrl: string;
+  rating: string | null;
+  reviewCount: string | null;
+  reviewDate: string | null;
+  checkedAt: string;
+  accessStatus: "retrieved" | "restricted" | "unavailable";
+  sentimentSummary: string;
+  concerns: string[];
+}
+
+export interface CompanyIntelligenceReport {
+  officialName: string;
+  officialWebsite: string;
+  officialDomain: string;
+  domainVerified: boolean;
+  linkedinCompanyUrl: string;
+  headquarters: string;
+  operatingLocations: string[];
+  industry: string;
+  companySize: string;
+  identitySourceUrl: string;
+  identityCheckedAt: string;
+  reputationStatus: "verified_domain" | "unverified" | "caution";
+  overallSentimentNote: string;
+  reviewSources: CompanyReviewSourceEvidence[];
+  scamWarnings: string[];
+  vacancyClassification: LinkedInVacancyClassification;
+  appearsOnOfficialCareers: boolean | null;
+  officialCareerMatchUrl: string;
+  applicationUrlStatus: string;
+  recruiterAssociationVerified: boolean;
+  consistencyNotes: string;
+  jobStatus: "open" | "closed_or_expired" | "unconfirmed";
+  verificationChecks: Array<{
+    check: string;
+    status: "passed" | "warning" | "restricted" | "failed";
+    detail: string;
+  }>;
+  checkedAt: string;
+}
+
+export interface LinkedInDiscoveredRecruiter {
+  id: string;
+  name: string;
+  designation: string;
+  company: string;
+  linkedinProfileUrl: string;
+  associationWithVacancy: string;
+  relevanceScore: number;
+  relevanceLabel:
+    | "Direct Job Poster"
+    | "Company Recruiting Lead"
+    | "Technical / HR Recruiter"
+    | "Hiring Team Contact";
+  evidenceSource: string;
+  evidenceSourceUrl: string;
+  checkedAt: string;
+}
+
+export interface LinkedInDiscoveredEmail {
+  email: string;
+  recruiterName: string;
+  confidenceLabel: EmailConfidenceLabel;
+  sourceName: string;
+  sourceUrl: string;
+  syntaxValid: boolean;
+  emailDomain: string;
+  matchesOfficialDomain: boolean;
+  mxRecordsFound: boolean | null;
+  mxHosts: string[];
+  mailboxVerificationNote: string;
+  isGenericInbox: boolean;
+}
+
+export interface LinkedInCompatibilityAssessment {
+  overallAssessment:
+    | "Strong Alignment"
+    | "Moderate Alignment"
+    | "Partial Alignment"
+    | "Limited Alignment"
+    | "Profile Confirmation Needed";
+  matchedSkills: string[];
+  missingSkills: string[];
+  experienceCompatibility: string;
+  professionalYearsConfirmed: number | null;
+  internshipCountConfirmed: number;
+  educationCompatibility: string;
+  locationCompatibility: string;
+  potentialEligibilityIssues: string[];
+  eligibilityVerdict: EligibilityVerdict;
+  primaryReason: string;
+  recommendations: string[];
+}
+
+export interface LinkedInIntelligenceReport {
+  vacancySourceUrl?: string;
+  jobId: string;
+  originalLinkedinUrl: string;
+  canonicalLinkedinUrl: string;
+  linkedinJobId: string;
+  researchedAt: string;
+  extractionStatus: "retrieved_public" | "manual_input_used" | "partial";
+  accessNote: string;
+  overview: {
+    title: string;
+    company: string;
+    companyLinkedinUrl: string;
+    companyOfficialWebsite: string;
+    location: string;
+    workArrangement: "Remote" | "Hybrid" | "On-site" | "Unspecified";
+    employmentType: string;
+    experienceRequirements: string;
+    educationRequirements: string;
+    graduationBatchEligibility: string[];
+    salary: string;
+    postedDate: string;
+    applicationDeadline: string;
+    officialApplicationUrl: string;
+    originalLinkedinUrl: string;
+    responsibilities: string[];
+    requiredSkills: string[];
+    preferredSkills: string[];
+    description: string;
+  };
+  companyIntelligence: CompanyIntelligenceReport;
+  recruiters: LinkedInDiscoveredRecruiter[];
+  recruiterDiscoveryNote: string;
+  recruiterCheckedSources: Array<{
+    label: string;
+    url: string;
+    status: "checked" | "restricted" | "unavailable";
+    note: string;
+  }>;
+  emails: LinkedInDiscoveredEmail[];
+  emailDiscoveryNote: string;
+  compatibility: LinkedInCompatibilityAssessment;
+  limitations: string[];
+}
+
+export interface LinkedInGeneratedEmailDraft {
+  subject: string;
+  body: string;
+  recipientEmail: string;
+  recipientName: string;
+  recipientConfidence: EmailConfidenceLabel;
+  recipientSource: string;
+  tone: "concise" | "professional" | "short" | "warm";
+}
+
 export type ChatAttachment =
   | {
       type: "jobs";
@@ -545,6 +706,21 @@ export type ChatAttachment =
       opportunity?: DiscoveredOpportunity;
       responsibilities: string[];
       recruiterLookup?: RecruiterLookupResult;
+    }
+  | {
+      type: "linkedin_intelligence";
+      report: LinkedInIntelligenceReport;
+      emailDraft?: LinkedInGeneratedEmailDraft;
+      screenshotPreviewName?: string;
+    }
+  | {
+      type: "linkedin_manual_prompt";
+      submittedUrl: string;
+      canonicalUrl: string;
+      linkedinJobId: string;
+      accessNote: string;
+      partialTitle?: string;
+      partialCompany?: string;
     }
   | {
       type: "recruiter";
@@ -571,6 +747,8 @@ export type ChatAttachment =
       body: string;
       recipientNote: string;
       applicationUrl: string;
+      confidenceLabel?: EmailConfidenceLabel;
+      recipientSource?: string;
     }
   | {
       type: "interview_prep";
@@ -587,10 +765,16 @@ export type ChatAttachment =
     };
 
 export interface ChatConversationContext {
+  lastPublicRecruiterLookup?: RecruiterLookupResult | null;
   lastShownJobIds: string[];
   focusedJobId?: string | null;
+  focusedLinkedinJobId?: string | null;
+  lastRecruiterIndex?: number;
+  lastDraftedEmail?: LinkedInGeneratedEmailDraft | null;
   pendingManualUrl?: {
     url: string;
+    canonicalUrl?: string;
+    linkedinJobId?: string;
     title?: string;
     company?: string;
   } | null;

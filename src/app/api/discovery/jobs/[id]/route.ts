@@ -4,6 +4,7 @@ import { buildApplicationPrepPack } from "@/lib/application-assistant";
 import { prisma } from "@/lib/db";
 import { upsertCompanyTrustRecord } from "@/lib/discovery/company-trust";
 import { hydrateOpportunity } from "@/lib/discovery/query-service";
+import { lookupPublicRecruiterContacts } from "@/lib/discovery/recruiter-lookup";
 import { reverifyOpportunityById } from "@/lib/discovery/reverify";
 import { hydrateTrackedApplication } from "@/lib/applications-service";
 import { getFullCandidateProfile } from "@/lib/profile-service";
@@ -16,6 +17,7 @@ export async function GET(
     const { id } = await context.params;
     const url = new URL(request.url);
     const forceReverify = url.searchParams.get("reverify") === "1";
+    const includeRecruiter = url.searchParams.get("recruiter") === "1";
 
     const existing = await prisma.discoveredJob.findUnique({
       where: { id },
@@ -93,10 +95,16 @@ export async function GET(
 
     const opportunity = hydrateOpportunity(row, profile);
     const prepPack = buildApplicationPrepPack(opportunity, profile);
+    const recruiterLookup = includeRecruiter
+      ? await lookupPublicRecruiterContacts(opportunity, row.description).catch(
+          () => null
+        )
+      : null;
 
     return NextResponse.json({
       opportunity,
       prepPack,
+      recruiterLookup,
       trackedApplication: trackedRow ? hydrateTrackedApplication(trackedRow) : null,
       verificationLogs: row.verificationLogs.map((l) => ({
         id: l.id,

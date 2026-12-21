@@ -235,13 +235,13 @@ export default function SettingsPage() {
             <Card className="space-y-4 p-6">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[var(--fg-secondary)]">
-                  Black on Ivory
+                  Deep Brown on Warm Cream
                 </span>
                 <span className="font-mono text-[11px] text-[var(--fg-secondary)]">
-                  #171717 / #F7F6F2
+                  #493333 / #FFF9F5
                 </span>
               </div>
-              <div className="flex h-36 items-center justify-center rounded-xl border border-[#E8E6E0] bg-[#F7F6F2]">
+              <div className="flex h-36 items-center justify-center rounded-xl border border-[#F3DCE0] bg-[#FFF9F5]">
                 <KokomiWordmark size="lg" tone="obsidian-on-ivory" />
               </div>
               <p className="text-xs text-[var(--fg-secondary)]">
@@ -252,17 +252,17 @@ export default function SettingsPage() {
             <Card className="space-y-4 p-6">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[var(--fg-secondary)]">
-                  Ivory on Obsidian
+                  Sakura on Cocoa Dark
                 </span>
                 <span className="font-mono text-[11px] text-[var(--fg-secondary)]">
-                  #F7F6F2 / #111111
+                  #FFF9F5 / #241A1C
                 </span>
               </div>
-              <div className="flex h-36 items-center justify-center rounded-xl border border-[#222220] bg-[#111111]">
+              <div className="flex h-36 items-center justify-center rounded-xl border border-[#3A2A2E] bg-[#241A1C]">
                 <KokomiWordmark size="lg" tone="ivory-on-obsidian" />
               </div>
               <p className="text-xs text-[var(--fg-secondary)]">
-                Primary navigation sidebar lockup and dark surface mark.
+                Dark surface lockup pairing warm cream typography with cherry blossom pink.
               </p>
             </Card>
           </div>
@@ -270,11 +270,10 @@ export default function SettingsPage() {
           {/* Favicon & Small Scale Legibility */}
           <Card className="p-6">
             <h2 className="text-sm font-semibold text-[var(--fg-primary)]">
-              Geometric k + o mark &amp; favicon scale
+              Sakura blossom mark &amp; favicon scale
             </h2>
             <p className="mt-1 text-xs text-[var(--fg-secondary)]">
-              Custom lowercase geometric symbol representing forward movement
-              and opportunity without generic AI or briefcase clichés.
+              Minimal 5-petal sakura mark crafted to stay crisp from 16px favicons up to hero headers.
             </p>
             <div className="mt-5 flex flex-wrap items-end gap-8">
               {([16, 24, 32, 48] as const).map((sz) => (
@@ -300,7 +299,7 @@ export default function SettingsPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="p-6">
               <h2 className="text-sm font-semibold text-[var(--fg-primary)]">
-                Core monochrome palette
+                Sakura blossom palette
               </h2>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {[
@@ -309,19 +308,19 @@ export default function SettingsPage() {
                     hex: KOKOMI_PALETTE.light.primaryBackground,
                   },
                   {
-                    name: "Surface White",
+                    name: "Sidebar Blush",
+                    hex: KOKOMI_PALETTE.light.sidebarBlush,
+                  },
+                  {
+                    name: "Cherry Accent",
+                    hex: KOKOMI_PALETTE.light.primaryAccent,
+                  },
+                  {
+                    name: "Card Surface",
                     hex: KOKOMI_PALETTE.light.secondaryBackground,
                   },
                   {
-                    name: "Muted Surface",
-                    hex: KOKOMI_PALETTE.light.mutedSurface,
-                  },
-                  {
-                    name: "Sidebar Dark",
-                    hex: KOKOMI_PALETTE.light.sidebarDark,
-                  },
-                  {
-                    name: "Main Foreground",
+                    name: "Main Text",
                     hex: KOKOMI_PALETTE.light.mainForeground,
                   },
                   {
@@ -329,7 +328,7 @@ export default function SettingsPage() {
                     hex: KOKOMI_PALETTE.light.secondaryText,
                   },
                   {
-                    name: "Border",
+                    name: "Pale Border",
                     hex: KOKOMI_PALETTE.light.border,
                   },
                 ].map((swatch) => (

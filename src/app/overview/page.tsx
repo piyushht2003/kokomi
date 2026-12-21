@@ -225,9 +225,9 @@ export default function DashboardPage() {
       </section>
 
       {/* Main Workspace Grid */}
-      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1.55fr_1fr]">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         {/* Qualified Top Matches */}
-        <section className="space-y-4">
+        <section className="min-w-0 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold tracking-tight text-[var(--fg-primary)]">
@@ -305,7 +305,7 @@ export default function DashboardPage() {
         </section>
 
         {/* Right Activity & Reminders Column */}
-        <aside className="space-y-6">
+        <aside className="min-w-0 space-y-6">
           {unreadAlerts.length > 0 && (
             <Card className="p-5">
               <div className="flex items-center justify-between">

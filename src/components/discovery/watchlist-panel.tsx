@@ -135,7 +135,7 @@ export function WatchlistPanel({
                 type="checkbox"
                 checked={isFresherTarget}
                 onChange={(e) => setIsFresherTarget(e.target.checked)}
-                className="h-4 w-4 accent-[#171717]"
+                className="h-4 w-4 accent-[var(--accent-primary)]"
               />
               <span>Fresher / graduate target</span>
             </label>
