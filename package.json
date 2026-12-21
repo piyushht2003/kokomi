@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "node --test tests/chat-routing.test.cjs tests/public-contacts.test.cjs tests/vacancy-resolver.test.cjs tests/conversation-ai.test.cjs tests/snov.test.cjs"

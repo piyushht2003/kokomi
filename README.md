@@ -1,36 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KOKOMI
 
-## Getting Started
+KOKOMI is a career workspace for reviewing job links, researching publicly available hiring contacts, drafting outreach, and tracking applications.
 
-First, run the development server:
+## Local development
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Install dependencies with `npm ci`.
+2. Copy `.env.example` to `.env` and set `DATABASE_URL` to a PostgreSQL connection URL.
+3. Set `GEMINI_API_KEY` for chat. Set `SERPAPI_API_KEY`, `SNOV_CLIENT_ID`, and `SNOV_CLIENT_SECRET` for the optional search and contact integrations.
+4. For a new, empty database, run `npx prisma migrate deploy`.
+5. Start the app with `npm run dev`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The initial migration creates KOKOMI's tables. If the database already contains KOKOMI tables, review its schema and migration history before applying it. Existing local SQLite data is not copied automatically.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Add the same environment variables in the Vercel project. Use your PostgreSQL provider's connection URL, preferably its pooled URL when available. The build command is `npm run build`. Apply the Prisma migration to the intended database before using the deployed app.
 
-## Learn More
+Resume PDFs currently use local filesystem storage. A persistent file store is still needed for uploads and downloads on Vercel. The app also uses one default candidate profile, so a public multi-user launch needs user accounts and per-user data separation.
 
-To learn more about Next.js, take a look at the following resources:
+## Checks
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `npm test` and `npx tsc --noEmit`. The PostgreSQL persistence test runs when `TEST_DATABASE_URL` points to a separate, migrated test database.

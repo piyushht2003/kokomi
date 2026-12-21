@@ -1,8 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
 const { PrismaClient } = require('@prisma/client');
@@ -86,20 +84,22 @@ test('accepts function declarations and returns structured calls', async () => {
   }
 });
 
-test('persists and reopens chat history in an isolated SQLite database', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kokomi-chat-test-'));
-  const url = 'file:' + path.join(dir, 'chat.db').replace(/\\/g, '/');
+test('persists and reopens chat history in a PostgreSQL test database', {
+  skip: !process.env.TEST_DATABASE_URL && 'Set TEST_DATABASE_URL to a separate migrated PostgreSQL database'
+}, async () => {
+  const url = process.env.TEST_DATABASE_URL;
+  assert.match(url, /^postgres(?:ql)?:\/\//);
   let client = new PrismaClient({ datasourceUrl: url });
+  let conversationId;
   const originalLoad = Module._load;
   Module._load = function(request, parent, isMain) {
     if (request === '@/lib/db') return { get prisma() { return client; } };
     return originalLoad.call(this, request, parent, isMain);
   };
   try {
-    await client.$executeRawUnsafe('CREATE TABLE ChatConversation (id TEXT PRIMARY KEY, title TEXT NOT NULL, contextJson TEXT NOT NULL, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt DATETIME NOT NULL)');
-    await client.$executeRawUnsafe('CREATE TABLE ChatMessage (id TEXT PRIMARY KEY, conversationId TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, attachmentsJson TEXT NOT NULL, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)');
     const service = require('../src/lib/chat/service.ts');
     const conv = await service.createChatConversation('Test');
+    conversationId = conv.id;
     await service.appendChatMessage({ conversationId: conv.id, role: 'user', content: 'Hello' });
     await service.appendChatMessage({ conversationId: conv.id, role: 'assistant', content: 'Hi',
       nextContext: { lastShownJobIds: ['job-1'], focusedJobId: 'job-1' } });
@@ -110,7 +110,10 @@ test('persists and reopens chat history in an isolated SQLite database', async (
     assert.equal(reopened.context.focusedJobId, 'job-1');
   } finally {
     Module._load = originalLoad;
-    await client.$disconnect();
-    fs.rmSync(dir, { recursive: true, force: true });
+    try {
+      if (conversationId) await client.chatConversation.delete({ where: { id: conversationId } });
+    } finally {
+      await client.$disconnect();
+    }
   }
 });
