@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --bg-primary: #FFF9F5;
@@ -10,13 +11,17 @@
   --fg-primary: #493333;
   --fg-secondary: #7C6062;
   --fg-muted: #A4888A;
+  --fg-disabled: #BCAAAD;
   --fg-on-dark: #FFF9F5;
   --fg-on-dark-muted: #CFAFB3;
 
   --border-primary: #F3DCE0;
+  --border-subtle: #F7E8EB;
   --border-strong: #E6BFC7;
+  --border-focus: #E87591;
   --border-sidebar: #5E4345;
 
+  --bg-elevated: #FFFCFA;
   --bg-rail: #FCE8EB;
   --bg-rail-hover: #F9DCE1;
   --bg-rail-active: #F7CFD8;
@@ -27,6 +32,7 @@
   --accent-fg: #FFFFFF;
   --accent-soft: #FCE4E9;
   --accent-soft-fg: #B54360;
+  --accent-border: #F0C4CF;
 
   --status-success-fg: #216140;
   --status-success-bg: #EFF7F1;
@@ -39,27 +45,36 @@
   --status-danger-fg: #A6353B;
   --status-danger-bg: #FCEEEF;
   --status-danger-border: #F0C6CA;
+
+  --status-info-fg: #2A5BA0;
+  --status-info-bg: #EEF4FC;
+  --status-info-border: #C8DCF5;
 }
 
 .dark {
   --sakura-petal-start: #FDEBF0;
-  --sakura-petal-middle: #F9C6D3;
-  --sakura-petal-end: #EC88A1;
+  --sakura-petal-middle: #F7BBD1;
+  --sakura-petal-end: #D98EAB;
+
   --bg-primary: #0B090D;
   --bg-secondary: #19141B;
+  --bg-elevated: #151118;
   --bg-sidebar: #100D12;
   --bg-muted: #211923;
   --bg-hover: #2A202C;
 
   --fg-primary: #F5F0F4;
-  --fg-secondary: #A69AA5;
-  --fg-muted: #897C88;
-  --fg-on-dark: #FAEEEF;
-  --fg-on-dark-muted: #A88D91;
+  --fg-secondary: #C2B5C0;
+  --fg-muted: #A69AA5;
+  --fg-disabled: #766A75;
+  --fg-on-dark: #F5F0F4;
+  --fg-on-dark-muted: #A69AA5;
 
   --border-primary: #302631;
+  --border-subtle: #29202B;
   --border-strong: #493749;
-  --border-sidebar: #2E2124;
+  --border-focus: #E88BB8;
+  --border-sidebar: #29202B;
 
   --bg-rail: #100D12;
   --bg-rail-hover: #211923;
@@ -68,21 +83,28 @@
 
   --accent-primary: #E88BB8;
   --accent-hover: #F2A3CA;
-  --accent-fg: #FFFFFF;
-  --accent-soft: rgba(232, 139, 184, 0.14);
+  --accent-fg: #0B090D;
+  --accent-soft: #2A1C28;
   --accent-soft-fg: #E88BB8;
+  --accent-border: #493348;
 
-  --status-success-fg: #7AD19D;
-  --status-success-bg: rgba(122, 209, 157, 0.11);
-  --status-success-border: rgba(122, 209, 157, 0.24);
+  --status-success-fg: #79C9A5;
+  --status-success-bg: rgba(121, 201, 165, 0.12);
+  --status-success-border: rgba(121, 201, 165, 0.28);
 
-  --status-warning-fg: #E6B96B;
-  --status-warning-bg: rgba(230, 185, 107, 0.11);
-  --status-warning-border: rgba(230, 185, 107, 0.24);
+  --status-warning-fg: #E9BD78;
+  --status-warning-bg: rgba(233, 189, 120, 0.12);
+  --status-warning-border: rgba(233, 189, 120, 0.28);
 
-  --status-danger-fg: #EB8A90;
-  --status-danger-bg: rgba(235, 138, 144, 0.11);
-  --status-danger-border: rgba(235, 138, 144, 0.24);
+  --status-danger-fg: #E98591;
+  --status-danger-bg: rgba(233, 133, 145, 0.12);
+  --status-danger-border: rgba(233, 133, 145, 0.28);
+
+  --status-info-fg: #83AEEB;
+  --status-info-bg: rgba(131, 174, 235, 0.12);
+  --status-info-border: rgba(131, 174, 235, 0.28);
+
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -93,6 +115,10 @@
   --color-muted-surface: var(--bg-muted);
   --color-secondary-text: var(--fg-secondary);
   --color-border-subtle: var(--border-primary);
+  --color-elevated: var(--bg-elevated);
+  --color-focus-border: var(--border-focus);
+  --color-accent-border: var(--accent-border);
+  --color-info: var(--status-info-fg);
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
@@ -191,12 +217,79 @@ body {
 }
 
 .dark {
-  --glass-surface: rgba(25, 20, 27, 0.78);
-  --glass-strong: rgba(33, 25, 35, 0.90);
+  --glass-surface: #19141B;
+  --glass-strong: #211923;
   --glass-sidebar: #100D12;
-  --glass-edge: rgba(201, 138, 168, 0.16);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.23), 0 2px 6px rgba(0, 0, 0, 0.12);
+  --glass-edge: #302631;
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.26), 0 1px 2px rgba(0, 0, 0, 0.18);
   --canvas-glow: #0B090D;
+}
+
+.dark :focus-visible {
+  outline-color: var(--border-focus);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #493749;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #766A75;
+}
+
+.dark .glass-panel,
+.dark .glass-sidebar,
+.dark .glass-composer,
+.dark .glass-tile,
+.dark .glass-toolbar {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.dark .glass-panel,
+.dark .glass-tile {
+  background: #19141B;
+  border-color: #302631;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+
+.dark .glass-sidebar {
+  background: #100D12;
+  border-right: 1px solid #29202B;
+  box-shadow: none;
+}
+
+.dark .glass-toolbar {
+  background: #100D12;
+  border-bottom: 1px solid #29202B;
+}
+
+.dark .glass-action {
+  background: #19141B;
+  border-color: #302631;
+  color: #F5F0F4;
+  box-shadow: none;
+}
+
+.dark .glass-action:hover {
+  background: #2A202C;
+  border-color: #493348;
+}
+
+.dark .chat-suggestion {
+  background: #151118;
+  border-color: #302631;
+}
+
+.dark .chat-suggestion:hover {
+  background: #2A202C;
+  border-color: #493348;
+}
+
+.dark button:disabled,
+.dark input:disabled,
+.dark textarea:disabled {
+  color: var(--fg-disabled);
 }
 
 .kokomi-canvas {
@@ -258,6 +351,17 @@ body {
   background: linear-gradient(155deg, var(--glass-strong), var(--glass-surface));
   border: 0;
   box-shadow: var(--glass-shadow);
+}
+
+.dark .glass-composer {
+  background: #151118;
+  border: 1px solid #302631;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.dark .glass-composer:has(.chat-input:focus-visible) {
+  border-color: #E88BB8;
+  box-shadow: 0 0 0 1px #E88BB8, 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
 .chat-input, .chat-input:focus, .chat-input:focus-visible {
@@ -394,18 +498,66 @@ body {
 }
 
 @media (max-width: 640px) {
+  .chat-empty-layout {
+    justify-content: flex-start;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
   .chat-welcome-area {
-    padding-top: clamp(24px, 8vh, 64px);
+    padding-top: clamp(24px, 7vh, 52px);
+    padding-bottom: 16px;
   }
   .chat-welcome {
-    padding-bottom: 18px;
+    padding: 0 0 18px;
   }
+  .chat-welcome-title { font-size: clamp(28px, 8.2vw, 40px); }
+  .chat-welcome-composer .glass-composer { padding: 12px; border-radius: 20px; }
+  .chat-welcome-composer textarea { min-height: 64px; }
+  .chat-composer-tools { flex-wrap: nowrap; align-items: center; gap: 6px; padding-inline: 0; }
+  .chat-composer-tools > div { flex: 1 1 auto; flex-wrap: nowrap; gap: 5px; min-width: 0; }
+  .chat-composer-tools button { min-height: 38px; }
+  .chat-composer-tools > div button {
+    flex-shrink: 0;
+    white-space: nowrap;
+    gap: 5px;
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+  .chat-composer-tools > button { width: 38px; height: 38px; flex-shrink: 0; }
+  .chat-composer-area { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .workspace-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .workspace-action {
+    justify-content: flex-start; min-width: 0; min-height: 42px; padding: 8px 10px;
+    border-radius: 14px; font-size: 12px; text-align: left; overflow-wrap: break-word;
+  }
+  .workspace-action:last-child { grid-column: 1 / -1; }
+  .mobile-nav-panel { overflow-y: auto; overscroll-behavior: contain; }
+  .mobile-nav-panel > div { min-height: 100%; height: auto; }
+  .onboarding-workspace { padding: 20px 16px max(24px, env(safe-area-inset-bottom)); }
+  .onboarding-steps { gap: 8px 12px; margin-bottom: 22px; font-size: 12px; }
+  .onboarding-heading { margin-bottom: 16px; }
+  .onboarding-actions {
+    justify-content: space-between;
+    border-top: 1px solid var(--border-primary);
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 390px) {
+  .chat-composer-tools > div { gap: 4px; }
+  .chat-composer-tools > div button { gap: 4px; padding-inline: 8px; font-size: 11px; }
+  .workspace-action { gap: 5px; padding-inline: 8px; }
+  .onboarding-steps li { gap: 4px; }
+}
+
+@media (max-width: 335px) {
+  .chat-composer-tools { flex-wrap: wrap; }
+  .chat-composer-tools > div { flex-wrap: wrap; }
 }
 
 .onboarding-workspace {
   position: fixed;
   inset: 0;
-  width: 100vw;
+  width: 100%;
   max-width: none;
   height: 100dvh;
   max-height: none;
@@ -413,6 +565,7 @@ body {
   border: 0;
   background: var(--bg-primary);
   color: var(--fg-primary);
+  overflow-x: hidden;
   overflow-y: auto;
   padding: clamp(24px, 5vw, 64px) clamp(16px, 4vw, 48px);
 }

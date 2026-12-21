@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError, jsonError } from "@/lib/api-utils";
-import { DEFAULT_PROFILE_ID, ensureCandidateProfile, prisma } from "@/lib/db";
+import { prisma } from "@/lib/db";
+import { getCurrentProfileId } from "@/lib/current-user";
 import { getFullCandidateProfile } from "@/lib/profile-service";
 
 const SkillCreateSchema = z.object({
@@ -25,11 +26,11 @@ const SkillCreateSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    await ensureCandidateProfile();
+    const profileId = await getCurrentProfileId();
     const parsed = SkillCreateSchema.parse(await request.json());
 
     const existingSkills = await prisma.candidateSkill.findMany({
-      where: { profileId: DEFAULT_PROFILE_ID },
+      where: { profileId: profileId },
       select: { name: true },
     });
     if (
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
 
     await prisma.candidateSkill.create({
       data: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileId,
         name: parsed.name,
         category: parsed.category,
         proficiency: parsed.proficiency ?? null,

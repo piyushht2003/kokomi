@@ -9,46 +9,51 @@
 .account-fields label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
 .account-fields input { width: 100%; padding: 12px 14px; border: 1px solid #eadfe3; border-radius: 12px; background: #fff; color: #30282c; font-size: 15px; font-weight: 400; }
 .account-fields input:focus-visible, .account-page a:focus-visible { outline: 2px solid #b54360; outline-offset: 2px; }
-.account-primary, .account-google { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 13px; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: .65; }
+.account-primary, .account-google { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 13px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.account-primary:disabled, .account-google:disabled { opacity: .65; cursor: not-allowed; }
 .account-primary { background: #b54360; color: white; }
 .account-google { border: 1px solid #eadfe3; background: #fff; color: #30282c; }
 .account-divider { display: flex; align-items: center; gap: 12px; color: #826c75; font-size: 12px; }
 .account-divider::before, .account-divider::after { content: ""; height: 1px; flex: 1; background: #eadfe3; }
 .account-notice { margin-top: 16px; }
+.account-forgot { justify-self: end; color: #a94160; font-size: 13px; font-weight: 600; }
+.account-error { color: #a6353b; font-size: 13px; line-height: 1.45; }
 .account-switch { margin-top: 18px; }
 .account-switch a { color: #a94160; font-weight: 600; }
 
 .account-art { display: none; }
 .account-page[data-theme="dark"] {
-  --fg-primary: #f7eaf0;
-  background: #191518;
-  color: #f7eaf0;
+  --fg-primary: #f5f0f4;
+  background: #0b090d;
+  color: #f5f0f4;
   color-scheme: dark;
 }
 .account-page[data-theme="dark"] .account-back,
 .account-page[data-theme="dark"] .account-intro,
 .account-page[data-theme="dark"] .account-switch,
-.account-page[data-theme="dark"] .account-notice { color: #c8b2bd; }
+.account-page[data-theme="dark"] .account-notice { color: #a69aa5; }
 .account-page[data-theme="dark"] .account-card {
-  background: #241e23;
-  border: 1px solid #49323f;
-  box-shadow: 0 20px 65px rgba(0, 0, 0, .24);
+  background: #19141b;
+  border: 1px solid #302631;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .3);
 }
 .account-page[data-theme="dark"] .account-eyebrow,
-.account-page[data-theme="dark"] .account-switch a { color: #f1a0bc; }
+.account-page[data-theme="dark"] .account-switch a { color: #e88bb8; }
 .account-page[data-theme="dark"] .account-fields input,
 .account-page[data-theme="dark"] .account-google {
-  background: #30272e;
-  color: #f7eaf0;
-  border-color: #523c49;
+  background: #151118;
+  color: #f5f0f4;
+  border-color: #302631;
 }
-.account-page[data-theme="dark"] .account-fields input::placeholder { color: #a78f9b; }
-.account-page[data-theme="dark"] .account-primary { background: #f19aba; color: #261821; }
-.account-page[data-theme="dark"] .account-divider { color: #bda3b0; }
+.account-page[data-theme="dark"] .account-fields input::placeholder { color: #a69aa5; }
+.account-page[data-theme="dark"] .account-primary { background: #e88bb8; color: #0b090d; }
+.account-page[data-theme="dark"] .account-divider { color: #a69aa5; }
 .account-page[data-theme="dark"] .account-divider::before,
-.account-page[data-theme="dark"] .account-divider::after { background: #49323f; }
+.account-page[data-theme="dark"] .account-divider::after { background: #302631; }
 .account-page[data-theme="dark"] .account-fields input:focus-visible,
-.account-page[data-theme="dark"] a:focus-visible { outline-color: #f19aba; }
+.account-page[data-theme="dark"] a:focus-visible { outline-color: #e88bb8; }
+.account-page[data-theme="dark"] .account-forgot { color: #e88bb8; }
+.account-page[data-theme="dark"] .account-error { color: #f2a3a8; }
 @media (min-width: 900px) {
   .account-page[data-theme="dark"] .account-content {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
@@ -60,6 +65,6 @@
   .account-art-svg { width: 100%; height: auto; }
   .account-art-copy { margin-top: 12px; }
   .account-art-copy strong { font-size: clamp(36px, 5vw, 64px); letter-spacing: -.065em; line-height: 1; }
-  .account-art-copy strong span { color: #f19aba; }
-  .account-art-copy p { margin-top: 8px; color: #c8b2bd; font-size: 17px; }
+  .account-art-copy strong span { color: #e88bb8; }
+  .account-art-copy p { margin-top: 8px; color: #c2b5c0; font-size: 17px; }
 }

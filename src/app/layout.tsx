@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Suspense } from "react";
 import "./globals.css";
@@ -22,6 +22,12 @@ export const metadata: Metadata = {
     "Discover the right opportunities, connect with recruiters, and move your career forward — all in one place.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -29,7 +35,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-[var(--bg-primary)] text-[var(--fg-primary)]" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var s=JSON.parse(localStorage.getItem("kokomi.workspace.v2")||"{}");var t=s&&s.settings&&s.settings.theme;var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",Boolean(d));}catch(e){}`,
+          }}
+        />
+      </head>
+      <body className="min-h-full overflow-x-clip bg-[var(--bg-primary)] text-[var(--fg-primary)]" suppressHydrationWarning>
         <Suspense fallback={<div className="flex min-h-dvh items-center justify-center text-sm text-[var(--fg-secondary)]">Loading KOKOMI…</div>}>
           <AppFrame>{children}</AppFrame>
         </Suspense>

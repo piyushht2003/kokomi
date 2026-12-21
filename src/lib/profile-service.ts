@@ -1,4 +1,5 @@
-import { DEFAULT_PROFILE_ID, ensureCandidateProfile, prisma } from "@/lib/db";
+import { ensureCandidateProfile, prisma } from "@/lib/db";
+import { getCurrentUserId } from "@/lib/current-user";
 import type { ParsedResumeData } from "@/lib/ai/resume-parser";
 import { deleteResumeFile } from "@/lib/resume/storage";
 import type {
@@ -135,7 +136,7 @@ function serializeDbProfile(
 }
 
 export async function getFullCandidateProfile(): Promise<CandidateProfile> {
-  const row = await ensureCandidateProfile();
+  const row = await ensureCandidateProfile(await getCurrentUserId());
   return serializeDbProfile(row);
 }
 
@@ -210,15 +211,15 @@ export async function applyParsedResumeToDatabase(params: {
     aiConfigured: boolean;
   };
 }): Promise<CandidateProfile> {
-  await ensureCandidateProfile();
+  const profileRow = await ensureCandidateProfile(await getCurrentUserId());
 
   const previousActiveResumes = await prisma.resumeDocument.findMany({
-    where: { profileId: DEFAULT_PROFILE_ID, isActive: true },
+    where: { profileId: profileRow.id, isActive: true },
     select: { id: true, storedName: true, storagePath: true },
   });
 
   const existingProfile = await prisma.candidateProfile.findUnique({
-    where: { id: DEFAULT_PROFILE_ID },
+    where: { id: profileRow.id },
     include: {
       skills: true,
       education: true,
@@ -231,13 +232,13 @@ export async function applyParsedResumeToDatabase(params: {
 
   await prisma.$transaction(async (tx) => {
     await tx.resumeDocument.updateMany({
-      where: { profileId: DEFAULT_PROFILE_ID, isActive: true },
+      where: { profileId: profileRow.id, isActive: true },
       data: { isActive: false },
     });
 
     await tx.resumeDocument.create({
       data: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileRow.id,
         originalName: params.resume.originalName,
         storedName: params.resume.storedName,
         storagePath: params.resume.storagePath,
@@ -308,7 +309,7 @@ export async function applyParsedResumeToDatabase(params: {
       !hasNewOrChangedPersonalField;
 
     await tx.candidateProfile.update({
-      where: { id: DEFAULT_PROFILE_ID },
+      where: { id: profileRow.id },
       data: {
         extractedPersonalJson: JSON.stringify(p),
         ...nextPersonalData,
@@ -321,28 +322,28 @@ export async function applyParsedResumeToDatabase(params: {
     // also replace stale prior AI-extracted rows so the old identity does not linger.
     await tx.candidateSkill.deleteMany({
       where: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileRow.id,
         source: "ai_extracted",
         ...(isDifferentPersonResume ? {} : { confirmed: false }),
       },
     });
     await tx.candidateEducation.deleteMany({
       where: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileRow.id,
         source: "ai_extracted",
         ...(isDifferentPersonResume ? {} : { confirmed: false }),
       },
     });
     await tx.candidateExperience.deleteMany({
       where: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileRow.id,
         source: "ai_extracted",
         ...(isDifferentPersonResume ? {} : { confirmed: false }),
       },
     });
     await tx.candidateProject.deleteMany({
       where: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileRow.id,
         source: "ai_extracted",
         ...(isDifferentPersonResume ? {} : { confirmed: false }),
       },
@@ -359,7 +360,7 @@ export async function applyParsedResumeToDatabase(params: {
     if (newSkills.length > 0) {
       await tx.candidateSkill.createMany({
         data: newSkills.map((s) => ({
-          profileId: DEFAULT_PROFILE_ID,
+          profileId: profileRow.id,
           name: s.name,
           category: s.category,
           proficiency: null, // Never auto-assigned
@@ -385,7 +386,7 @@ export async function applyParsedResumeToDatabase(params: {
     if (newEducation.length > 0) {
       await tx.candidateEducation.createMany({
         data: newEducation.map((e) => ({
-          profileId: DEFAULT_PROFILE_ID,
+          profileId: profileRow.id,
           institution: e.institution,
           degree: e.degree,
           graduationYear: e.graduationYear,
@@ -410,7 +411,7 @@ export async function applyParsedResumeToDatabase(params: {
     if (newExperience.length > 0) {
       await tx.candidateExperience.createMany({
         data: newExperience.map((exp) => ({
-          profileId: DEFAULT_PROFILE_ID,
+          profileId: profileRow.id,
           company: exp.company,
           jobTitle: exp.jobTitle,
           employmentType: exp.employmentType,
@@ -432,7 +433,7 @@ export async function applyParsedResumeToDatabase(params: {
     if (newProjects.length > 0) {
       await tx.candidateProject.createMany({
         data: newProjects.map((proj) => ({
-          profileId: DEFAULT_PROFILE_ID,
+          profileId: profileRow.id,
           name: proj.name,
           description: proj.description,
           technologiesJson: JSON.stringify(proj.technologies),

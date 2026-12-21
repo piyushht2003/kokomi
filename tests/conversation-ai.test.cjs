@@ -41,6 +41,7 @@ test('streams Gemini text across fragmented SSE events', async () => {
     assert.deepEqual(chunks, ['Hello ', 'there']);
     assert.equal(body.contents[1].role, 'model');
     assert.match(body.systemInstruction.parts[0].text, /React/);
+    assert.match(body.systemInstruction.parts[0].text, /Do not announce that you are analyzing/i);
   } finally {
     global.fetch = oldFetch;
     if (oldKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = oldKey;
@@ -98,6 +99,7 @@ test('persists and reopens chat history in a PostgreSQL test database', {
   const originalLoad = Module._load;
   Module._load = function(request, parent, isMain) {
     if (request === '@/lib/db') return { get prisma() { return client; } };
+    if (request === '@/lib/current-user') return { getCurrentUserId: async () => 'auth-test-user' };
     return originalLoad.call(this, request, parent, isMain);
   };
   try {

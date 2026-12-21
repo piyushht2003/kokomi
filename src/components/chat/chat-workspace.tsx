@@ -162,9 +162,6 @@ export function ChatWorkspace() {
   const [pasteBarOpen, setPasteBarOpen] = useState(false);
   const [pasteUrlInput, setPasteUrlInput] = useState("");
   const [pasteUrlError, setPasteUrlError] = useState<string | null>(null);
-  const [pasteTitleInput, setPasteTitleInput] = useState("");
-  const [pasteCompanyInput, setPasteCompanyInput] = useState("");
-  const [pasteDescInput, setPasteDescInput] = useState("");
 
   const [uploadState, setUploadState] = useState<{
     active: boolean;
@@ -224,6 +221,29 @@ export function ChatWorkspace() {
         if (!conv) {
           setSending(false);
           setStreamingReply(null);
+          return;
+        }
+      }
+
+      if (conv.id.startsWith("draft-")) {
+        try {
+          const response = await fetch("/api/chat/conversations", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: payload.message.slice(0, 56) || "New job search" }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.conversation) {
+            throw new Error(result.error || `Request failed (${response.status})`);
+          }
+          conv = result.conversation as ChatConversationDetail;
+          setActiveConversation(conv);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "Could not start this conversation.";
+          setStreamingReply(null);
+          setSending(false);
+          setChatError(message);
+          notify(message, "danger");
           return;
         }
       }
@@ -335,26 +355,14 @@ export function ChatWorkspace() {
       return;
     }
 
-    const manualDescription = pasteDescInput.trim();
-    const jobTitle = pasteTitleInput.trim();
-    const company = pasteCompanyInput.trim();
-
     setPasteUrlError(null);
     setPasteBarOpen(false);
     setPasteUrlInput("");
-    setPasteTitleInput("");
-    setPasteCompanyInput("");
-    setPasteDescInput("");
 
     await sendTurn({
-      message: manualDescription
-        ? `Investigate LinkedIn job (${formatCompactUrl(url)}) with pasted details`
-        : `Investigate LinkedIn job (${formatCompactUrl(url)})`,
+      message: `Investigate LinkedIn job (${formatCompactUrl(url)})`,
       action: "paste_url",
       url,
-      manualDescription: manualDescription || undefined,
-      jobTitle: jobTitle || undefined,
-      company: company || undefined,
     });
   };
 
@@ -417,7 +425,7 @@ export function ChatWorkspace() {
     profile.skills.some((s) => s.confirmed);
 
   return (
-    <div className={`flex h-full w-full min-w-0 flex-col overflow-x-hidden bg-transparent ${isEmpty ? "chat-empty-layout" : ""}`}>
+    <div className={`chat-workspace flex h-full w-full min-w-0 flex-col overflow-x-hidden bg-transparent ${isEmpty ? "chat-empty-layout" : ""}`}>
       {/* Minimal Single Top Bar */}
       {!isEmpty && <header className="glass-toolbar flex h-14 shrink-0 items-center justify-between gap-2 px-4 sm:px-6">
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--fg-secondary)]">
@@ -527,7 +535,7 @@ export function ChatWorkspace() {
       </div>
 
       {/* Bottom Persistent Composer */}
-      <div className={isEmpty ? "chat-welcome-composer shrink-0 px-4 sm:px-6" : "shrink-0 px-4 pb-4 pt-2 sm:px-6"}>
+      <div className={isEmpty ? "chat-welcome-composer shrink-0 px-4 sm:px-6" : "chat-composer-area shrink-0 px-4 pb-4 pt-2 sm:px-6"}>
         <div className={isEmpty ? "mx-auto w-full max-w-[760px] space-y-4" : "mx-auto w-full max-w-3xl space-y-2.5"}>
           {pasteBarOpen && (
             <Card className="space-y-2.5 p-3.5">
@@ -564,29 +572,9 @@ export function ChatWorkspace() {
                     {pasteUrlError}
                   </p>
                 )}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    value={pasteTitleInput}
-                    onChange={(e) => setPasteTitleInput(e.target.value)}
-                    placeholder="Role title (optional)"
-                    className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={pasteCompanyInput}
-                    onChange={(e) => setPasteCompanyInput(e.target.value)}
-                    placeholder="Company name (optional)"
-                    className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-                  />
-                </div>
-                <textarea
-                  rows={2}
-                  value={pasteDescInput}
-                  onChange={(e) => setPasteDescInput(e.target.value)}
-                  placeholder="Optional: paste LinkedIn job description text upfront if access is restricted"
-                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] p-2 text-xs"
-                />
+                <p className="text-[11px] text-[var(--fg-secondary)]">
+                  KOKOMI will read the posting and look for public company and recruiter contacts from the link.
+                </p>
                 <div className="flex justify-end">
                   <button
                     type="submit"
@@ -651,32 +639,32 @@ export function ChatWorkspace() {
                   void handleComposerSubmit();
                 }
               }}
-              placeholder={isEmpty ? "Paste a LinkedIn job URL or ask KOKOMI..." : "Ask KOKOMI about jobs, recruiters, or outreach..."}
+              placeholder="Ask KOKOMI anything about your career..."
               aria-label="Message KOKOMI"
               className="chat-input w-full resize-none border-0 bg-transparent px-2 py-1 text-sm text-[var(--fg-primary)] placeholder:text-[var(--fg-secondary)]"
             />
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="chat-composer-tools mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setPasteBarOpen((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     pasteBarOpen
                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-fg)]"
                       : "glass-action border-[var(--border-primary)] text-[var(--fg-primary)] hover:border-[var(--border-strong)]"
                   }`}
                 >
-                  <Link2 className="h-3.5 w-3.5" />
+                  <Link2 className="h-3.5 w-3.5 shrink-0" />
                   Paste job link
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={Boolean(uploadState?.active)}
-                  className="glass-action inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
+                  className="glass-action inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
                 >
-                  <Paperclip className="h-3.5 w-3.5" />
+                  <Paperclip className="h-3.5 w-3.5 shrink-0" />
                   Attach resume
                 </button>
               </div>
@@ -685,7 +673,7 @@ export function ChatWorkspace() {
                 type="submit"
                 disabled={sending || !composerText.trim()}
                 aria-label="Send message"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
               >
                 {sending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

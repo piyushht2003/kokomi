@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getCurrentUserId } from "@/lib/current-user";
 import type {
   CandidateProfile,
   ChatAttachment,
@@ -61,7 +62,9 @@ export function computeOnboardingGaps(profile: CandidateProfile): {
 }
 
 export async function listChatConversations(): Promise<ChatConversationSummary[]> {
+  const userId = await getCurrentUserId();
   const rows = await prisma.chatConversation.findMany({
+    where: { userId, messages: { some: {} } },
     orderBy: { updatedAt: "desc" },
     include: {
       messages: {
@@ -84,8 +87,10 @@ export async function listChatConversations(): Promise<ChatConversationSummary[]
 export async function createChatConversation(
   title = "New job search"
 ): Promise<ChatConversationDetail> {
+  const userId = await getCurrentUserId();
   const created = await prisma.chatConversation.create({
     data: {
+      userId,
       title: title.trim() || "New job search",
       contextJson: JSON.stringify({
         lastShownJobIds: [],
@@ -114,8 +119,9 @@ export async function createChatConversation(
 export async function getChatConversationDetail(
   id: string
 ): Promise<ChatConversationDetail | null> {
-  const row = await prisma.chatConversation.findUnique({
-    where: { id },
+  const userId = await getCurrentUserId();
+  const row = await prisma.chatConversation.findFirst({
+    where: { id, userId },
     include: {
       messages: {
         orderBy: { createdAt: "asc" },
@@ -158,6 +164,9 @@ export async function appendChatMessage(params: {
   nextTitle?: string;
   nextContext?: ChatConversationContext;
 }): Promise<ChatMessageItem> {
+  const userId = await getCurrentUserId();
+  const ownedConversation = await prisma.chatConversation.findFirst({ where: { id: params.conversationId, userId }, select: { id: true } });
+  if (!ownedConversation) throw new Error("Conversation not found.");
   const created = await prisma.chatMessage.create({
     data: {
       conversationId: params.conversationId,

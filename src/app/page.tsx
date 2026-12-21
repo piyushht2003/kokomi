@@ -1,106 +1,237 @@
-import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, FileSearch, Link2, Mail, Users } from "lucide-react";
-import { KokomiWordmark } from "@/components/brand/kokomi-logo";
-import { WorkflowPreview } from "@/components/landing/workflow-preview";
-import "./landing.css";
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  FileText,
+  Layers,
+  Link2,
+  Mail,
+  MessageSquare,
+  Radar,
+  Search,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { KokomiWordmark } from "@/components/brand/kokomi-logo";
+import { SakuraDecor } from "@/components/brand/sakura-decor";
+import {
+  SakuraLandingNav,
+  SakuraWorkspaceMockup,
+} from "@/components/landing/landing-chrome";
+import { AuthenticatedLandingNav } from "@/components/landing/authenticated-landing-nav";
+import "./landing.css";
 
 export const metadata: Metadata = {
-  title: "KOKOMI — Job research and outreach workspace",
-  description: "Review LinkedIn job postings, find publicly available hiring contacts, and prepare outreach in KOKOMI.",
+  title: "kokomi. — Check jobs, find contacts, write better emails",
+  description:
+    "Paste a LinkedIn job link to check if the role is real, see how your skills match, find public hiring contacts, and prepare a clean email.",
 };
 
-const steps = [
-  { icon: Link2, title: "Paste a job link", text: "Start with a LinkedIn vacancy URL. KOKOMI looks for the posting and checks public employer sources when needed." },
-  { icon: FileSearch, title: "Review the role", text: "See the available job details, requirements and how they compare with your confirmed profile." },
-  { icon: Users, title: "Find a contact", text: "Review relevant recruiters and company contacts, with source and confidence labels where available." },
-  { icon: Mail, title: "Prepare your email", text: "Draft an introduction using the role and your profile. Review and edit it before sharing." },
-];
+const HERO_PILLARS = [
+  { label: "Job Link Checks", icon: Search, href: "/assistant" },
+  { label: "Resume Parser", icon: FileText, href: "/resume" },
+  { label: "Fresher Radar", icon: Radar, href: "/discover" },
+  { label: "Public Contacts", icon: Users, href: "/contacts" },
+  { label: "Application Tracker", icon: Layers, href: "/applications" },
+] as const;
+
+const FEATURE_CARDS = [
+  {
+    title: "Job Link Checker",
+    text: "Check if a LinkedIn role and apply link are real.",
+    icon: Link2,
+    href: "/assistant",
+  },
+  {
+    title: "Resume Analyzer",
+    text: "Parse your PDF and confirm your real skills.",
+    icon: FileText,
+    href: "/resume",
+  },
+  {
+    title: "Fresher Radar",
+    text: "Track Indian graduate drives and career portals.",
+    icon: Radar,
+    href: "/discover",
+  },
+  {
+    title: "Recruiter Contacts",
+    text: "See public hiring contacts with their source.",
+    icon: Users,
+    href: "/contacts",
+  },
+  {
+    title: "Email Outreach",
+    text: "Draft short tailored emails you review first.",
+    icon: Mail,
+    href: "/outreach",
+  },
+  {
+    title: "Application Tracker",
+    text: "Save roles, deadlines, and follow-up dates.",
+    icon: ShieldCheck,
+    href: "/applications",
+  },
+] as const;
 
 export default function LandingPage() {
   return (
-    <div className="landing-page">
-      <header className="landing-header">
-        <div className="landing-container landing-nav">
-          <Link href="/" aria-label="KOKOMI home"><KokomiWordmark size="lg" /></Link>
-          <nav aria-label="Main navigation" className="landing-nav-links">
-            <a href="#workflow">How it works</a>
-            <a href="#features">Features</a>
-            <a href="#roadmap">Roadmap</a>
-          </nav>
-          <div className="landing-account-links">
-            <Link href="/login">Sign in</Link>
-            <Link className="landing-nav-cta" href="/assistant">Open workspace <ArrowUpRight size={16} /></Link>
-          </div>
-        </div>
-      </header>
+    <div id="top" className="sk-page">
+      <SakuraDecor landing />
+      <Suspense fallback={<SakuraLandingNav isAuthenticated={null} />}>
+        <AuthenticatedLandingNav />
+      </Suspense>
 
       <main>
-        <section className="landing-hero">
-          <div className="landing-hero-copy">
-            <div className="landing-eyebrow"><span /> Career workspace</div>
-            <h1>From job link to outreach<span>.</span></h1>
-            <p>Paste a LinkedIn job link to review the role, look for relevant hiring contacts, and prepare a personal outreach email.</p>
-            <div className="landing-hero-actions">
-              <Link href="/assistant" className="landing-primary">Try KOKOMI <ArrowRight size={18} /></Link>
-              <a href="#preview" className="landing-secondary">Explore the preview <ArrowDown size={16} /></a>
+        {/* Career intelligence hero */}
+        <section className="sk-hero">
+          <div className="sk-container sk-hero-inner">
+            <div className="sk-hero-copy">
+              <Link href="/assistant" className="sk-eyebrow">
+                <MessageSquare size={13} />
+                <span>Job research, made easier</span>
+                <ArrowRight size={11} />
+              </Link>
+
+              <h1 className="sk-hero-title">
+                Go from job post
+                <br />
+                to first email.
+              </h1>
+
+              <p className="sk-hero-subtitle">
+                Review the role, find public hiring contacts, and draft an introduction you can edit. Start with a LinkedIn job link.
+              </p>
+
+              <div className="sk-hero-actions">
+                <Link href="/assistant" className="sk-pill-btn">
+                  <span>Try KOKOMI</span>
+                  <ArrowRight size={15} />
+                </Link>
+                <a href="#showcase" className="sk-pill-ghost">
+                  <span>See how it works</span>
+                </a>
+              </div>
             </div>
           </div>
-          <div className="landing-container landing-preview-wrap"><WorkflowPreview /></div>
+
+          {/* Floating Frosted 5-Item Feature Strip */}
+          <div className="sk-container sk-strip-wrap">
+            <nav className="sk-feature-strip" aria-label="Workspace tools">
+              {HERO_PILLARS.map(({ label, icon: Icon, href }) => (
+                <Link key={label} href={href} className="sk-strip-item">
+                  <span className="sk-strip-icon" aria-hidden="true">
+                    <Icon size={18} strokeWidth={1.7} />
+                  </span>
+                  <span>{label}</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
         </section>
 
-        <section id="workflow" className="landing-workflow">
-          <div className="landing-container">
-            <div className="landing-section-heading">
-              <div className="landing-eyebrow"><span /> The workflow</div>
-              <h2>One link, four steps.</h2>
+        {/* Showcase Split — Angled Floating Workspace Preview */}
+        <section id="showcase" className="sk-showcase">
+          <div className="sk-container sk-showcase-grid">
+            <div className="sk-showcase-copy">
+              <span className="sk-kicker">A BETTER WAY TO START</span>
+              <h2 className="sk-section-title">
+                Start with the job.
+                <br />
+                Know what to do next.
+              </h2>
+              <p className="sk-section-text">
+                Check public job details, compare the role with your profile, and keep your next steps together.
+              </p>
+              <Link href="/discover" className="sk-pill-btn">
+                <span>Explore jobs</span>
+                <ArrowRight size={15} />
+              </Link>
             </div>
-            <div className="landing-steps">
-              {steps.map(({ icon: Icon, title, text }, index) => (
-                <article className="landing-step" key={title}>
-                  <div className="landing-step-top"><span className="landing-step-icon"><Icon size={20} strokeWidth={1.7} /></span><span className="landing-step-number">0{index + 1}</span></div>
-                  <h3>{title}</h3><p>{text}</p>
-                </article>
+
+            <SakuraWorkspaceMockup />
+          </div>
+        </section>
+
+        {/* Soft Blush Features Split Grid */}
+        <section id="features" className="sk-features">
+          <div className="sk-container sk-features-grid">
+            <div className="sk-features-copy">
+              <span className="sk-kicker">YOUR SEARCH, IN ONE PLACE</span>
+              <h2 className="sk-section-title">
+                Less tab hopping.
+                <br />
+                More follow-through.
+              </h2>
+              <p className="sk-section-text">
+                Keep your resume, role checks, contact leads, email drafts, and applications close at hand.
+              </p>
+              <Link href="/resume" className="sk-pill-btn">
+                <span>Set up your profile</span>
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+
+            <div className="sk-card-grid">
+              {FEATURE_CARDS.map(({ title, text, icon: Icon, href }) => (
+                <Link key={title} href={href} className="sk-feature-card">
+                  <div className="sk-card-top">
+                    <span className="sk-card-icon" aria-hidden="true">
+                      <Icon size={17} strokeWidth={1.75} />
+                    </span>
+                    <ArrowUpRight size={14} className="sk-card-arrow" />
+                  </div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </Link>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="features" className="landing-container landing-features">
-          <div>
-            <div className="landing-eyebrow"><span /> In the workspace</div>
-            <h2>Keep your search in one place.</h2>
-          </div>
-          <div className="landing-feature-list">
-            <p><strong>Candidate profile</strong> Save and confirm your experience, skills and education for job comparisons.</p>
-            <p><strong>Career assistant</strong> Ask follow-up questions about a role, draft outreach, or prepare for an interview.</p>
-            <p><strong>Application tracking</strong> Save opportunities and keep track of your applications.</p>
-          </div>
-        </section>
-
-        <section id="roadmap" className="landing-roadmap">
-          <div className="landing-container landing-roadmap-inner">
+        {/* Closing prompt */}
+        <section className="sk-banner">
+          <div className="sk-container sk-banner-inner">
             <div>
-              <div className="landing-eyebrow"><span /> On the roadmap</div>
-              <h2>More to come.</h2>
-              <p>These features are still being explored or integrated.</p>
+              <h2>Have a role in mind?</h2>
+              <p>Paste the job link and see what KOKOMI can find.</p>
             </div>
-            <div className="landing-roadmap-list">
-              <article><span>Planned</span><h3>Gmail sending</h3><p>Send reviewed outreach drafts from a connected Gmail account.</p></article>
-              <article><span>Access pending</span><h3>Reddit discovery</h3><p>Explore relevant hiring discussions once approved API access is available.</p></article>
-            </div>
+            <Link href="/assistant" className="sk-pill-light">
+              <span>Open KOKOMI</span>
+              <ArrowRight size={15} />
+            </Link>
           </div>
-        </section>
-
-        <section className="landing-container landing-bottom">
-          <div><h2>Ready to explore a role?</h2><p>Open the workspace and paste a job link.</p></div>
-          <Link href="/assistant" className="landing-primary">Open KOKOMI <ArrowRight size={18} /></Link>
         </section>
       </main>
 
-      <footer className="landing-footer landing-container">
-        <KokomiWordmark size="sm" />
-        <a href="https://github.com/piyushht2003/kokomi" target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={15} /></a>
+      {/* Footer */}
+      <footer className="sk-footer">
+        <div className="sk-container sk-footer-inner">
+          <div className="sk-footer-brand">
+            <KokomiWordmark size="md" tone="auto" />
+            <p>Job research and outreach in one workspace.</p>
+          </div>
+
+          <nav className="sk-footer-links" aria-label="Footer navigation">
+            <a href="#top">Home</a>
+            <a href="#features">Features</a>
+            <Link href="/assistant">Assistant</Link>
+            <Link href="/discover">Discover</Link>
+            <Link href="/resume">Resume</Link>
+            <Link href="/applications">Applications</Link>
+          </nav>
+
+          <a
+            href="https://github.com/piyushht2003/kokomi"
+            target="_blank"
+            rel="noreferrer"
+            className="sk-footer-github"
+          >
+            GitHub <ArrowUpRight size={14} />
+          </a>
+        </div>
       </footer>
     </div>
   );

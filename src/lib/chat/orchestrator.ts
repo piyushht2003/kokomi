@@ -4,6 +4,7 @@ import { CHAT_ACTIONS, classifyChatIntent, focusedJobReference, resolveConversat
 import { respondGenerally, type ConversationMessage } from "./general";
 import { generateConversation } from "@/lib/ai/conversation-service";
 import { prisma } from "@/lib/db";
+import { getCurrentUserId } from "@/lib/current-user";
 import { getDiscoveryWorkspaceData, hydrateOpportunity } from "@/lib/discovery/query-service";
 import { lookupPublicRecruiterContacts } from "@/lib/discovery/recruiter-lookup";
 import { generateLinkedInRecruiterEmail } from "@/lib/linkedin/email-generator";
@@ -298,6 +299,31 @@ async function tryApplyConversationalPreferences(
   return updatedSomething;
 }
 
+async function respondToGeneralMessage(
+  text: string,
+  history: ConversationMessage[],
+  context: ChatConversationContext,
+  onText?: (delta: string) => void
+): Promise<string> {
+  const reference: Record<string, unknown> = {};
+  if (/\b(my|me|profile|resume|background|skills|experience)\b/i.test(text)) {
+    const profile = await getFullCandidateProfile();
+    reference.candidate = {
+      ...(profile.personalConfirmed ? { headline: profile.headline, summary: profile.summary, location: profile.currentLocation } : {}),
+      ...(profile.experienceConfirmed ? { yearsExperience: profile.yearsExperience, identifiesAsFresher: profile.identifiesAsFresher } : {}),
+      skills: profile.skills.filter((s) => s.confirmed).map((s) => s.name),
+      experience: profile.experience.filter((e) => e.confirmed),
+      education: profile.education.filter((e) => e.confirmed),
+      projects: profile.projects.filter((p) => p.confirmed),
+    };
+  }
+  if (context.focusedLinkedinJobId && /\b(this job|that job|this role|that role|tell me more|it)\b/i.test(text)) {
+    const report = await getSavedLinkedInDossierByJobId(context.focusedLinkedinJobId).catch(() => null);
+    if (report) reference.job = { overview: report.overview, compatibility: report.compatibility };
+  }
+  return respondGenerally(text, history, { context: reference, onText });
+}
+
 /**
  * Main conversational orchestrator delegating strictly to KOKOMI's verified backend
  * services (Resume, Qualification, Re-verification, CompanyTrust, RecruiterLookup,
@@ -335,6 +361,20 @@ async function orchestrateChatTurn(
   const text = req.message.trim();
   const lower = text.toLowerCase();
   const intent = classifyChatIntent(text, req.action, context);
+  // Ordinary conversation should not wait for profile or job database queries.
+  if (
+    intent === "general" &&
+    !context.onboardingPending &&
+    req.action !== "confirm_onboarding" &&
+    req.action !== "resume_attached"
+  ) {
+    return {
+      replyText: await respondToGeneralMessage(text, history, context, onText),
+      attachments: [],
+      nextContext: context,
+      suggestedTitle: isFirstMessage ? text.slice(0, 48) : undefined,
+    };
+  }
   let profile = await getFullCandidateProfile();
   let appliedOnboarding = false;
   if (context.onboardingPending && !req.action && intent === "general") {
@@ -673,23 +713,8 @@ async function orchestrateChatTurn(
   // 3B. CONTEXT-AWARE LINKEDIN INTELLIGENCE FOLLOW-UPS (SECTION 9)
   // --------------------------------------------------------------------------
   if (intent === "general" && !appliedOnboarding) {
-    const reference: Record<string, unknown> = {};
-    if (/\b(my|me|profile|resume|background|skills|experience)\b/i.test(text)) {
-      reference.candidate = {
-        ...(profile.personalConfirmed ? { headline: profile.headline, summary: profile.summary, location: profile.currentLocation } : {}),
-        ...(profile.experienceConfirmed ? { yearsExperience: profile.yearsExperience, identifiesAsFresher: profile.identifiesAsFresher } : {}),
-        skills: (profile.skills || []).filter((s) => s.confirmed).map((s) => s.name),
-        experience: (profile.experience || []).filter((e) => e.confirmed),
-        education: (profile.education || []).filter((e) => e.confirmed),
-        projects: (profile.projects || []).filter((p) => p.confirmed),
-      };
-    }
-    if (context.focusedLinkedinJobId && /\b(this job|that job|this role|that role|tell me more|it)\b/i.test(text)) {
-      const report = await getSavedLinkedInDossierByJobId(context.focusedLinkedinJobId).catch(() => null);
-      if (report) reference.job = { overview: report.overview, compatibility: report.compatibility };
-    }
     return {
-      replyText: await respondGenerally(text, history, { context: reference, onText }),
+      replyText: await respondToGeneralMessage(text, history, context, onText),
       attachments: [],
       nextContext: context,
       suggestedTitle: isFirstMessage ? text.slice(0, 48) : undefined,
@@ -1132,8 +1157,9 @@ async function orchestrateChatTurn(
       ? "Submitted"
       : "Preparing";
 
+    const userId = await getCurrentUserId();
     const existingApp = await prisma.trackedApplication.findFirst({
-      where: { discoveredJobId: target.id },
+      where: { userId, discoveredJobId: target.id },
     });
 
     const prep = buildApplicationPrepPack(target, profile);
@@ -1153,6 +1179,7 @@ async function orchestrateChatTurn(
         })
       : await prisma.trackedApplication.create({
           data: {
+            userId,
             discoveredJobId: target.id,
             title: target.title,
             company: target.company,

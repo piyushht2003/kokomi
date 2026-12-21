@@ -239,7 +239,7 @@ export function PreferencesSection({ onSaved }: { onSaved?: () => void } = {}) {
                 value={salaryInput}
                 onChange={(e) => setSalaryInput(e.target.value)}
                 placeholder="e.g. 120000"
-                className="h-9 flex-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 font-mono text-xs text-[var(--fg-primary)]"
+                className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 font-mono text-xs text-[var(--fg-primary)]"
               />
             </div>
           </div>

@@ -1,6 +1,6 @@
 import React from "react";
 
-export type BadgeTone = "neutral" | "muted" | "success" | "warning" | "danger" | "solid";
+export type BadgeTone = "neutral" | "muted" | "success" | "warning" | "danger" | "info" | "solid";
 
 interface BadgeProps {
   children: React.ReactNode;
@@ -22,6 +22,8 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
     "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]",
   danger:
     "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]",
+  info:
+    "bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)]",
 };
 
 export function Badge({

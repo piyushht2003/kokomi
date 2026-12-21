@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAiConfigurationStatus } from "@/lib/ai/resume-parser";
 import { handleApiError } from "@/lib/api-utils";
-import { DEFAULT_PROFILE_ID, ensureCandidateProfile, prisma } from "@/lib/db";
+import { prisma } from "@/lib/db";
+import { getCurrentProfileId } from "@/lib/current-user";
 import {
   buildConfirmedCandidateSnapshot,
   getFullCandidateProfile,
@@ -45,12 +46,12 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
-    await ensureCandidateProfile();
+    const profileId = await getCurrentProfileId();
     const body = await request.json();
     const parsed = UpdatePersonalSchema.parse(body);
 
     await prisma.candidateProfile.update({
-      where: { id: DEFAULT_PROFILE_ID },
+      where: { id: profileId },
       data: {
         ...(parsed.fullName !== undefined && { fullName: parsed.fullName.trim() }),
         ...(parsed.headline !== undefined && { headline: parsed.headline.trim() }),

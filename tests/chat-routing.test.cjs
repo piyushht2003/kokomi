@@ -29,6 +29,7 @@ const dossier = { jobId: 'job-1', overview: { title: job.title, company: job.com
 const mocks = {
   '@/lib/application-assistant': { buildApplicationPrepPack: () => ({ tailoredEmailSubject: 'Subject', tailoredEmailBody: 'Dear Example Hiring Team,\nHello', interviewPrepChecklist: [{ topic: 'React' }], recruiterStatusNote: 'No contact', officialDestinationUrl: '' }) },
   '@/lib/chat/service': { computeOnboardingGaps: () => ({ unconfirmedCount: 0, missingPreferences: [] }) },
+  '@/lib/current-user': { getCurrentUserId: async () => 'test-user' },
   '@/lib/db': { prisma: { discoveredJob: { findMany: async () => [] } } },
   '@/lib/discovery/query-service': { getDiscoveryWorkspaceData: async () => { calls.push('workspace'); return { opportunities: [job], exclusionSummary: { totalDiscovered: 1 } }; }, hydrateOpportunity: (r) => r },
   '@/lib/discovery/recruiter-lookup': { lookupPublicRecruiterContacts: async () => { calls.push('recruiter'); return lookup; } },
@@ -120,14 +121,21 @@ test('invalid actions and unselected recipients clarify without running research
 test('general messages and manual fallback do not initiate discovery', async () => {
   calls.length = 0;
   const saved = [process.env.OPENAI_API_KEY, process.env.GEMINI_API_KEY];
+  const profileService = mocks['@/lib/profile-service'];
+  const originalGetProfile = profileService.getFullCandidateProfile;
+  let profileReads = 0;
+  profileService.getFullCandidateProfile = async () => { profileReads += 1; return profile; };
   delete process.env.OPENAI_API_KEY; delete process.env.GEMINI_API_KEY;
   try {
     const general = await handleChatTurn({ message: 'Hello' }, focused(), false);
     assert.match(general.replyText, /not configured/);
+    assert.equal(profileReads, 0);
+    profileService.getFullCandidateProfile = originalGetProfile;
     const result = await handleChatTurn({ message: 'Inspect link', action: 'paste_url', url: 'https://linkedin.com/jobs/view/123' }, empty(), false);
     assert.equal(result.attachments[0].type, 'linkedin_manual_prompt');
     assert.deepEqual(calls, ['inspect']);
   } finally {
+    profileService.getFullCandidateProfile = originalGetProfile;
     for (const [i, key] of ['OPENAI_API_KEY', 'GEMINI_API_KEY'].entries()) {
       if (saved[i] === undefined) delete process.env[key]; else process.env[key] = saved[i];
     }

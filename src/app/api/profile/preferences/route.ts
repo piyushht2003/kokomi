@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/lib/api-utils";
-import { DEFAULT_PROFILE_ID, ensureCandidateProfile, prisma } from "@/lib/db";
+import { prisma } from "@/lib/db";
+import { getCurrentProfileId } from "@/lib/current-user";
 import { getFullCandidateProfile } from "@/lib/profile-service";
 
 const PreferencesSchema = z.object({
@@ -17,13 +18,13 @@ const PreferencesSchema = z.object({
 
 export async function PUT(request: Request) {
   try {
-    await ensureCandidateProfile();
+    const profileId = await getCurrentProfileId();
     const parsed = PreferencesSchema.parse(await request.json());
 
     await prisma.jobPreferences.upsert({
-      where: { profileId: DEFAULT_PROFILE_ID },
+      where: { profileId: profileId },
       create: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileId,
         preferredTitlesJson: JSON.stringify(parsed.preferredTitles),
         preferredLocationsJson: JSON.stringify(parsed.preferredLocations),
         workModesJson: JSON.stringify(parsed.workModes),

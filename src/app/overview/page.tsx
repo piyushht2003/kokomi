@@ -427,10 +427,11 @@ export default function DashboardPage() {
                   className="block rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] p-3 transition-colors hover:border-[var(--border-strong)]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-medium text-[var(--fg-primary)]">
+                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--fg-primary)]">
                       {item.subject}
                     </span>
                     <Badge
+                      className="shrink-0 whitespace-nowrap"
                       tone={
                         item.status === "sent_preview" ? "success" : "warning"
                       }
@@ -465,7 +466,7 @@ export default function DashboardPage() {
               </Link>
             </div>
 
-            <div className="mt-4 grid grid-cols-4 gap-2 text-center">
+            <div className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
               {(
                 ["Preparing", "Submitted", "Interview", "Offer"] as const
               ).map((stage) => (

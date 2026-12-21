@@ -263,7 +263,7 @@ export default function RecruiterContactsPage() {
 
                   <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] p-3 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[var(--fg-primary)]">
+                      <span className="min-w-0 flex-1 break-all font-mono text-[var(--fg-primary)]">
                         {rec.email}
                       </span>
                       <button

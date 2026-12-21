@@ -8,6 +8,7 @@ import { lookupPublicRecruiterContacts } from "@/lib/discovery/recruiter-lookup"
 import { reverifyOpportunityById } from "@/lib/discovery/reverify";
 import { hydrateTrackedApplication } from "@/lib/applications-service";
 import { getFullCandidateProfile } from "@/lib/profile-service";
+import { getCurrentUserId } from "@/lib/current-user";
 
 export async function GET(
   request: Request,
@@ -15,6 +16,7 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
+    const userId = await getCurrentUserId();
     const url = new URL(request.url);
     const forceReverify = url.searchParams.get("reverify") === "1";
     const includeRecruiter = url.searchParams.get("recruiter") === "1";
@@ -86,14 +88,21 @@ export async function GET(
         },
       }),
       prisma.trackedApplication.findFirst({
-        where: { discoveredJobId: id },
+        where: { userId, discoveredJobId: id },
         orderBy: { updatedAt: "desc" },
       }),
     ]);
 
     if (!row) return jsonError("Discovered opportunity not found.", 404);
 
-    const opportunity = hydrateOpportunity(row, profile);
+    const savedOpportunity = await prisma.userSavedOpportunity.findUnique({
+      where: { userId_jobId: { userId, jobId: id } },
+    });
+    const opportunity = {
+      ...hydrateOpportunity(row, profile),
+      isSaved: Boolean(savedOpportunity),
+      savedAt: savedOpportunity?.createdAt.toISOString() ?? null,
+    };
     const prepPack = buildApplicationPrepPack(opportunity, profile);
     const recruiterLookup = includeRecruiter
       ? await lookupPublicRecruiterContacts(opportunity, row.description).catch(

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/lib/api-utils";
-import { DEFAULT_PROFILE_ID, ensureCandidateProfile, prisma } from "@/lib/db";
+import { prisma } from "@/lib/db";
+import { getCurrentProfileId } from "@/lib/current-user";
 import { getFullCandidateProfile } from "@/lib/profile-service";
 
 const ExperienceCreateSchema = z.object({
@@ -15,12 +16,12 @@ const ExperienceCreateSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    await ensureCandidateProfile();
+    const profileId = await getCurrentProfileId();
     const parsed = ExperienceCreateSchema.parse(await request.json());
 
     await prisma.candidateExperience.create({
       data: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileId,
         company: parsed.company,
         jobTitle: parsed.jobTitle,
         employmentType: parsed.employmentType,

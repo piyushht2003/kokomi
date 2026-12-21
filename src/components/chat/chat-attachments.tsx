@@ -933,8 +933,6 @@ export function ChatAttachmentsRenderer({
   handlers: ChatAttachmentHandlers;
 }) {
   const [manualText, setManualText] = useState("");
-  const [manualTitle, setManualTitle] = useState("");
-  const [manualCompany, setManualCompany] = useState("");
 
   if (attachments.length === 0) return null;
 
@@ -1002,22 +1000,6 @@ export function ChatAttachmentsRenderer({
                 <p className="break-words [overflow-wrap:anywhere] text-xs text-[var(--fg-secondary)]">
                   {att.accessNote}
                 </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    value={manualTitle}
-                    onChange={(e) => setManualTitle(e.target.value)}
-                    placeholder="Role title (optional)"
-                    className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={manualCompany}
-                    onChange={(e) => setManualCompany(e.target.value)}
-                    placeholder="Company name (optional)"
-                    className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-                  />
-                </div>
                 <textarea
                   rows={4}
                   value={manualText}
@@ -1033,8 +1015,6 @@ export function ChatAttachmentsRenderer({
                       message: `Analyze pasted description (${formatCompactUrl(att.submittedUrl)})`,
                       action: "paste_url",
                       url: att.submittedUrl,
-                      jobTitle: manualTitle,
-                      company: manualCompany,
                       manualDescription: manualText,
                     })
                   }

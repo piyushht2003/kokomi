@@ -99,7 +99,7 @@ export function SkillsSection() {
           onChange={(e) => setNameInput(e.target.value)}
           placeholder="Add skill (e.g. TypeScript, PostgreSQL, Docker)..."
           aria-label="New skill name"
-          className="h-9 flex-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 text-xs text-[var(--fg-primary)] placeholder:text-[var(--fg-secondary)] focus:border-[var(--fg-primary)] focus:outline-none"
+          className="h-9 w-full min-w-0 shrink-0 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 text-xs text-[var(--fg-primary)] placeholder:text-[var(--fg-secondary)] focus:border-[var(--fg-primary)] focus:outline-none sm:w-auto sm:flex-1"
         />
         <div className="flex flex-wrap items-center gap-2">
           <FilterSelect
@@ -125,7 +125,7 @@ export function SkillsSection() {
           <button
             type="submit"
             disabled={submitting || !nameInput.trim()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--fg-primary)] px-3.5 text-xs font-medium text-[var(--bg-primary)] hover:opacity-90 disabled:opacity-45"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--fg-primary)] px-3.5 text-xs font-medium text-[var(--bg-primary)] hover:opacity-90 disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             Add skill

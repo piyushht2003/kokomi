@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getCurrentUserId } from "@/lib/current-user";
 import {
   hydrateCompanyTrust,
   upsertCompanyTrustRecord,
@@ -202,10 +203,11 @@ async function backfillMissingCompanyTrust(): Promise<void> {
 }
 
 export async function getDiscoveryWorkspaceData(): Promise<DiscoveryDashboardPayload> {
+  const userId = await getCurrentUserId();
   await ensureDiscoverySetup();
   await backfillMissingCompanyTrust();
 
-  const [profile, rows, watchlistRows, sourceRows, alertRows, configRow] =
+  const [profile, rows, savedRows, watchlistRows, sourceRows, alertRows, configRow] =
     await Promise.all([
       getFullCandidateProfile(),
       prisma.discoveredJob.findMany({
@@ -213,6 +215,7 @@ export async function getDiscoveryWorkspaceData(): Promise<DiscoveryDashboardPay
         orderBy: [{ discoveredAt: "desc" }],
         take: 400,
       }),
+      prisma.userSavedOpportunity.findMany({ where: { userId } }),
       prisma.watchlistCompany.findMany({
         orderBy: [{ isFresherTarget: "desc" }, { name: "asc" }],
       }),
@@ -227,7 +230,12 @@ export async function getDiscoveryWorkspaceData(): Promise<DiscoveryDashboardPay
     ]);
 
   const radarVisibility = evaluateFresherRadarVisibility(profile);
-  const hydratedAll = rows.map((row) => hydrateOpportunity(row, profile));
+  const savedByJobId = new Map(savedRows.map((saved) => [saved.jobId, saved.createdAt]));
+  const hydratedAll = rows.map((row) => {
+    const opportunity = hydrateOpportunity(row, profile);
+    const savedAt = savedByJobId.get(row.id);
+    return { ...opportunity, isSaved: Boolean(savedAt), savedAt: savedAt?.toISOString() ?? null };
+  });
 
   // Persist latest qualification snapshot in DB asynchronously/cleanly when changed
   const staleUpdates = hydratedAll.filter((o, idx) => {

@@ -80,12 +80,7 @@ export function LinkedInManualPromptCard({
   handlers: LinkedInChatActionHandlers;
 }) {
   const { notify } = useKokomi();
-  const [title, setTitle] = useState(att.partialTitle || "");
-  const [company, setCompany] = useState(att.partialCompany || "");
   const [description, setDescription] = useState("");
-  const [posterName, setPosterName] = useState("");
-  const [posterLinkedin, setPosterLinkedin] = useState("");
-  const [officialApplyUrl, setOfficialApplyUrl] = useState("");
   const [screenshot, setScreenshot] = useState<{
     name: string;
     mimeType: string;
@@ -126,7 +121,7 @@ export function LinkedInManualPromptCard({
     <Card className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold text-[var(--fg-primary)]">
-          Manual Job Details &amp; Screenshot Input
+          Job details couldn’t be retrieved automatically
         </p>
         <a
           href={att.canonicalUrl || att.submittedUrl}
@@ -143,53 +138,14 @@ export function LinkedInManualPromptCard({
       </div>
 
       <p className="break-words [overflow-wrap:anywhere] text-xs text-[var(--fg-secondary)]">
-        {att.accessNote}
+        {att.accessNote} You don’t need to enter the company, role, or recruiter name. If you want KOKOMI to continue, paste the job description below; it will extract the available details and search public sources for company and recruiter contacts.
       </p>
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Job title (e.g. Frontend Developer)"
-          className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-        />
-        <input
-          type="text"
-          value={company}
-          onChange={(e) => setCompany(e.target.value)}
-          placeholder="Company name (e.g. Razorpay)"
-          className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-        />
-        <input
-          type="text"
-          value={posterName}
-          onChange={(e) => setPosterName(e.target.value)}
-          placeholder="Job poster / recruiter name (optional)"
-          className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-        />
-        <input
-          type="url"
-          value={posterLinkedin}
-          onChange={(e) => setPosterLinkedin(e.target.value)}
-          placeholder="Poster LinkedIn /in/ URL (optional)"
-          className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-        />
-      </div>
-
-      <input
-        type="url"
-        value={officialApplyUrl}
-        onChange={(e) => setOfficialApplyUrl(e.target.value)}
-        placeholder="Company career / ATS apply URL if linked (optional)"
-        className="h-8 w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-      />
 
       <textarea
         rows={4}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
-        placeholder="Paste the LinkedIn job description here (responsibilities, skills, experience, location)..."
+        placeholder="Paste the job description here (the role and company can usually be extracted from the text)..."
         className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] p-2.5 text-xs"
       />
 
@@ -235,11 +191,6 @@ export function LinkedInManualPromptCard({
               )})`,
               action: "paste_url",
               url: att.submittedUrl,
-              jobTitle: title.trim() || undefined,
-              company: company.trim() || undefined,
-              posterName: posterName.trim() || undefined,
-              posterLinkedinUrl: posterLinkedin.trim() || undefined,
-              officialApplyUrl: officialApplyUrl.trim() || undefined,
               manualDescription: description.trim() || undefined,
               screenshotBase64: screenshot?.base64,
               screenshotMimeType: screenshot?.mimeType,

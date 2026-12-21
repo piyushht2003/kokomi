@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleApiError, jsonError } from "@/lib/api-utils";
 import { prisma } from "@/lib/db";
+import { getCurrentUserId } from "@/lib/current-user";
 
 export async function PATCH(
   _request: Request,
@@ -11,19 +12,18 @@ export async function PATCH(
     const existing = await prisma.discoveredJob.findUnique({ where: { id } });
     if (!existing) return jsonError("Opportunity not found.", 404);
 
-    const nextSaved = !existing.isSaved;
-    const updated = await prisma.discoveredJob.update({
-      where: { id },
-      data: {
-        isSaved: nextSaved,
-        savedAt: nextSaved ? new Date() : null,
-      },
+    const userId = await getCurrentUserId();
+    const current = await prisma.userSavedOpportunity.findUnique({
+      where: { userId_jobId: { userId, jobId: id } },
     });
+    const nextSaved = !current;
+    if (current) await prisma.userSavedOpportunity.delete({ where: { id: current.id } });
+    else await prisma.userSavedOpportunity.create({ data: { userId, jobId: id } });
 
     return NextResponse.json({
-      id: updated.id,
-      isSaved: updated.isSaved,
-      savedAt: updated.savedAt ? updated.savedAt.toISOString() : null,
+      id: existing.id,
+      isSaved: nextSaved,
+      savedAt: nextSaved ? new Date().toISOString() : null,
     });
   } catch (err) {
     return handleApiError(err);

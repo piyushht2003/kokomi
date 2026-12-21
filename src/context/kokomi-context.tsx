@@ -312,11 +312,13 @@ function subscribeWorkspace(listener: () => void) {
   };
   if (typeof window !== "undefined") {
     window.addEventListener("storage", onStorage);
+    window.addEventListener("kokomi-theme-change", listener);
   }
   return () => {
     listeners.delete(listener);
     if (typeof window !== "undefined") {
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("kokomi-theme-change", listener);
     }
   };
 }
@@ -455,38 +457,22 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
 
   const createNewChat = useCallback(
     async (title = "New job search"): Promise<ChatConversationDetail | null> => {
-      try {
-        const res = await apiJson<{ conversation?: ChatConversationDetail }>(
-          "/api/chat/conversations",
-          {
-            method: "POST",
-            body: JSON.stringify({ title }),
-          }
-        );
-        if (res.conversation) {
-          setActiveConversation(res.conversation);
-          setChatConversations((prev) => [
-            {
-              id: res.conversation!.id,
-              title: res.conversation!.title,
-              createdAt: res.conversation!.createdAt,
-              updatedAt: res.conversation!.updatedAt,
-              lastMessagePreview: "",
-            },
-            ...prev,
-          ]);
-          return res.conversation;
-        }
-        return null;
-      } catch (err) {
-        notify(
-          err instanceof Error ? err.message : "Failed to create chat",
-          "danger"
-        );
-        return null;
+      if (activeConversation?.id.startsWith("draft-") && activeConversation.messages.length === 0) {
+        return activeConversation;
       }
+      const now = new Date().toISOString();
+      const draft: ChatConversationDetail = {
+        id: `draft-${crypto.randomUUID()}`,
+        title,
+        createdAt: now,
+        updatedAt: now,
+        context: { lastShownJobIds: [], focusedJobId: null, onboardingPending: false },
+        messages: [],
+      };
+      setActiveConversation(draft);
+      return draft;
     },
-    [notify]
+    [activeConversation]
   );
 
   const renameChat = useCallback(async (id: string, title: string) => {

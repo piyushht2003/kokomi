@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-utils";
-import { DEFAULT_PROFILE_ID, ensureCandidateProfile, prisma } from "@/lib/db";
+import { ensureCandidateProfile, prisma } from "@/lib/db";
+import { getCurrentUserId } from "@/lib/current-user";
 import {
   buildConfirmedCandidateSnapshot,
   getFullCandidateProfile,
@@ -8,14 +9,15 @@ import {
 
 export async function POST() {
   try {
-    const profileRow = await ensureCandidateProfile();
+    const profileRow = await ensureCandidateProfile(await getCurrentUserId());
+    const profileId = profileRow.id;
     const canConfirmExp =
       profileRow.yearsExperience !== null &&
       (profileRow.yearsExperience >= 1 || profileRow.identifiesAsFresher !== null);
 
     await prisma.$transaction(async (tx) => {
       await tx.candidateProfile.update({
-        where: { id: DEFAULT_PROFILE_ID },
+        where: { id: profileId },
         data: {
           personalConfirmed: true,
           ...(canConfirmExp ? { experienceConfirmed: true } : {}),
@@ -23,23 +25,23 @@ export async function POST() {
         },
       });
       await tx.candidateSkill.updateMany({
-        where: { profileId: DEFAULT_PROFILE_ID },
+        where: { profileId: profileId },
         data: { confirmed: true },
       });
       await tx.candidateEducation.updateMany({
-        where: { profileId: DEFAULT_PROFILE_ID },
+        where: { profileId: profileId },
         data: { confirmed: true },
       });
       await tx.candidateExperience.updateMany({
-        where: { profileId: DEFAULT_PROFILE_ID },
+        where: { profileId: profileId },
         data: { confirmed: true },
       });
       await tx.candidateProject.updateMany({
-        where: { profileId: DEFAULT_PROFILE_ID },
+        where: { profileId: profileId },
         data: { confirmed: true },
       });
       await tx.jobPreferences.updateMany({
-        where: { profileId: DEFAULT_PROFILE_ID },
+        where: { profileId: profileId },
         data: { confirmed: true },
       });
     });

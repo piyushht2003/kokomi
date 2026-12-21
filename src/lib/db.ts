@@ -37,7 +37,25 @@ export const DEFAULT_PROFILE_ID = "default";
 /**
  * Ensures the single local candidate profile row and job preferences row exist.
  */
-export async function ensureCandidateProfile() {
+export async function ensureCandidateProfile(userId?: string) {
+  if (userId) {
+    return prisma.candidateProfile.upsert({
+      where: { userId },
+      create: {
+        userId,
+        jobPreferences: { create: {} },
+      },
+      update: {},
+      include: {
+        resumes: { where: { isActive: true }, orderBy: { uploadedAt: "desc" }, take: 1 },
+        skills: { orderBy: { createdAt: "asc" } },
+        education: { orderBy: { createdAt: "asc" } },
+        experience: { orderBy: { createdAt: "asc" } },
+        projects: { orderBy: { createdAt: "asc" } },
+        jobPreferences: true,
+      },
+    });
+  }
   // Nested upserts can race when multiple pages initialize the profile at once.
   await prisma.candidateProfile.createMany({
     data: [{ id: DEFAULT_PROFILE_ID }],

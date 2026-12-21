@@ -1,7 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { KokomiWordmark } from "./kokomi-logo";
 import "./account-screen.css";
@@ -49,9 +51,52 @@ function SakuraArtwork() {
   );
 }
 
-export function AccountScreen({ mode }: { mode: "login" | "signup" }) {
+export function AccountScreen({ mode, googleEnabled }: { mode: "login" | "signup"; googleEnabled: boolean }) {
   const signup = mode === "signup";
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const dark = useSyncExternalStore(subscribeTheme, accountIsDark, () => false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const callback = searchParams.get("callbackUrl");
+  const destination = callback?.startsWith("/") && !callback.startsWith("//") ? callback : "/assistant";
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    setError("");
+    setNotice("");
+    if (signup && password !== confirmPassword) { setError("Those passwords don’t match."); return; }
+    setBusy(true);
+    try {
+      if (signup) {
+        const response = await fetch("/api/auth/register", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, password }),
+        });
+        const body = await response.json();
+        if (!response.ok) { setError(body.error || "Unable to create your account."); return; }
+      }
+      const result = await signIn("credentials", { email, password, redirect: false, redirectTo: destination });
+      if (result?.error || !result?.ok) { setError(signup ? "Your account was created, but sign-in failed. Please sign in." : "Email or password is incorrect."); return; }
+      router.replace(destination);
+      router.refresh();
+    } catch {
+      setError("KOKOMI couldn’t connect. Please try again.");
+    } finally { setBusy(false); }
+  };
+
+  const googleSignIn = async () => {
+    setBusy(true); setError("");
+    try { await signIn("google", { redirectTo: destination }); }
+    catch { setError("Google sign-in couldn’t start. Please try again."); setBusy(false); }
+  };
+
   return (
     <main className="account-page" data-theme={dark ? "dark" : "light"}>
       <header className="account-header">
@@ -64,16 +109,19 @@ export function AccountScreen({ mode }: { mode: "login" | "signup" }) {
         <div className="account-eyebrow">KOKOMI workspace</div>
         <h1 id="account-title">{signup ? "Create your account" : "Welcome back"}</h1>
         <p className="account-intro">{signup ? "Start your career workspace." : "Sign in to your career workspace."}</p>
-        <div className="account-fields">
-          {signup && <label>Full name<input autoComplete="name" placeholder="Your name" /></label>}
-          <label>Email address<input type="email" autoComplete="email" placeholder="you@example.com" /></label>
-          <label>Password<input type="password" autoComplete={signup ? "new-password" : "current-password"} placeholder="Enter your password" /></label>
-          {signup && <label>Confirm password<input type="password" autoComplete="new-password" placeholder="Enter your password again" /></label>}
-          <button className="account-primary" type="button" disabled>{signup ? "Create account" : "Sign in"} <ArrowRight size={17} /></button>
+        <form className="account-fields" onSubmit={submit}>
+          {signup && <label>Full name<input required minLength={2} maxLength={100} autoComplete="name" placeholder="Your name" value={name} onChange={(event) => setName(event.target.value)} /></label>}
+          <label>Email address<input required type="email" maxLength={254} autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+          <label>Password<input required type="password" minLength={signup ? 12 : 1} maxLength={128} autoComplete={signup ? "new-password" : "current-password"} placeholder={signup ? "At least 12 characters" : "Enter your password"} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+          {!signup && <button type="button" className="account-forgot" onClick={() => setNotice("Password reset isn’t configured because KOKOMI has no email delivery service yet.")}>Forgot password?</button>}
+          {signup && <label>Confirm password<input required type="password" minLength={12} maxLength={128} autoComplete="new-password" placeholder="Enter your password again" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>}
+          {error && <p className="account-error" role="alert">{error}</p>}
+          {notice && <p className="account-notice" role="status">{notice}</p>}
+          <button className="account-primary" type="submit" disabled={busy}>{busy ? "Please wait…" : signup ? "Create account" : "Sign in"} <ArrowRight size={17} /></button>
           <div className="account-divider"><span>or</span></div>
-          <button className="account-google" type="button" disabled>Continue with Google</button>
-        </div>
-        <p className="account-notice">Account access is not available yet.</p>
+          <button className="account-google" type="button" disabled={busy || !googleEnabled} onClick={googleSignIn}>{googleEnabled ? "Continue with Google" : "Google sign-in needs setup"}</button>
+          {!googleEnabled && <p className="account-notice">Google sign-in will be available after Google OAuth credentials are added to the server environment.</p>}
+        </form>
         <p className="account-switch">{signup ? "Already have an account?" : "New to KOKOMI?"} <Link href={signup ? "/login" : "/signup"}>{signup ? "Sign in" : "Create an account"}</Link></p>
       </section>
       </div>

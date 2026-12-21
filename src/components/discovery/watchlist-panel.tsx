@@ -128,7 +128,7 @@ export function WatchlistPanel({
               value={programmesText}
               onChange={(e) => setProgrammesText(e.target.value)}
               placeholder="Programmes / keywords to track (comma-separated, e.g. New Grad, Graduate Trainee)"
-              className="h-9 flex-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 text-xs text-[var(--fg-primary)]"
+              className="h-9 w-full min-w-0 shrink-0 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 text-xs text-[var(--fg-primary)] sm:w-auto sm:flex-1"
             />
             <label className="inline-flex items-center gap-2 text-xs text-[var(--fg-primary)]">
               <input

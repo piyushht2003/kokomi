@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -12,6 +13,7 @@ import {
   House,
   Layers,
   LayoutDashboard,
+  LogOut,
   Mail,
   Menu,
   Moon,
@@ -28,6 +30,7 @@ import {
 import { KokomiMark, KokomiWordmark } from "@/components/brand/kokomi-logo";
 import { SakuraDecor } from "@/components/brand/sakura-decor";
 import { useKokomi } from "@/context/kokomi-context";
+import { signOut } from "next-auth/react";
 import type { ChatConversationSummary } from "@/types/kokomi";
 
 interface NavItem {
@@ -47,24 +50,60 @@ function ConversationRow({ chat, selected, onOpen, onRename, onDelete }: {
   onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [title, setTitle] = useState(chat.title);
   return (
-    <div className={`group flex min-h-8 items-center gap-1 rounded-lg px-2.5 text-[12.5px] ${selected ? "bg-[var(--bg-rail-active)] text-[var(--accent-soft-fg)]" : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)]"}`}>
-      {editing ? (
-        <form className="flex min-w-0 flex-1 items-center gap-1" onSubmit={async (event) => {
-          event.preventDefault();
-          if (title.trim() && await onRename(title.trim())) setEditing(false);
-        }}>
-          <input autoFocus aria-label="Conversation title" maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditing(false); }} className="min-w-0 flex-1 rounded bg-[var(--bg-secondary)] px-1 py-1 text-[var(--fg-primary)]" />
-          <button type="submit" disabled={!title.trim()} className="text-[var(--accent-soft-fg)]">Save</button>
-          <button type="button" onClick={() => setEditing(false)} aria-label="Cancel rename"><X size={13} /></button>
-        </form>
-      ) : <>
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate py-1.5 text-left">{chat.title}</button>
-        <button type="button" aria-label={`Rename ${chat.title}`} onClick={() => { setTitle(chat.title); setEditing(true); }} className="shrink-0 opacity-0 focus:opacity-100 group-hover:opacity-100"><Pencil size={12} /></button>
-        <button type="button" aria-label={`Delete ${chat.title}`} onClick={() => { if (window.confirm("Delete this conversation?")) onDelete(); }} className="shrink-0 opacity-0 hover:text-[var(--status-danger-fg)] focus:opacity-100 group-hover:opacity-100"><Trash2 size={12} /></button>
-      </>}
-    </div>
+    <>
+      <div className={`group flex min-h-8 items-center gap-1 rounded-lg px-2.5 text-[12.5px] ${selected ? "bg-[var(--bg-rail-active)] text-[var(--accent-soft-fg)]" : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)]"}`}>
+        {editing ? (
+          <form className="flex min-w-0 flex-1 items-center gap-1" onSubmit={async (event) => {
+            event.preventDefault();
+            if (title.trim() && await onRename(title.trim())) setEditing(false);
+          }}>
+            <input autoFocus aria-label="Conversation title" maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditing(false); }} className="min-w-0 flex-1 rounded bg-[var(--bg-secondary)] px-1 py-1 text-[var(--fg-primary)]" />
+            <button type="submit" disabled={!title.trim()} className="text-[var(--accent-soft-fg)]">Save</button>
+            <button type="button" onClick={() => setEditing(false)} aria-label="Cancel rename"><X size={13} /></button>
+          </form>
+        ) : <>
+          <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate py-1.5 text-left">{chat.title}</button>
+          <button type="button" aria-label={`Rename ${chat.title}`} onClick={() => { setTitle(chat.title); setEditing(true); }} className="shrink-0 opacity-0 focus:opacity-100 group-hover:opacity-100"><Pencil size={12} /></button>
+          <button type="button" aria-label={`Delete ${chat.title}`} onClick={() => setConfirmingDelete(true)} className="shrink-0 opacity-0 hover:text-[var(--status-danger-fg)] focus:opacity-100 group-hover:opacity-100"><Trash2 size={12} /></button>
+        </>}
+      </div>
+      {confirmingDelete && typeof document !== "undefined" && createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#21191d]/45 p-4 backdrop-blur-[3px]"
+          onClick={() => setConfirmingDelete(false)}
+          onKeyDown={(event) => { if (event.key === "Escape") setConfirmingDelete(false); }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={`delete-title-${chat.id}`}
+            aria-describedby={`delete-copy-${chat.id}`}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-[360px] rounded-[22px] border border-[var(--border-primary)] bg-[var(--bg-elevated)] p-5 text-[var(--fg-primary)] shadow-[0_24px_80px_rgba(36,20,26,0.24)] sm:p-6"
+          >
+            <div className="flex items-start gap-3.5">
+              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]">
+                <Trash2 size={17} strokeWidth={1.8} />
+              </span>
+              <div className="min-w-0 pt-0.5">
+                <h2 id={`delete-title-${chat.id}`} className="text-[15px] font-semibold tracking-tight">Delete conversation?</h2>
+                <p id={`delete-copy-${chat.id}`} className="mt-1.5 break-words text-[13px] leading-5 text-[var(--fg-secondary)]">
+                  “{chat.title}” and its messages will be permanently removed.
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-2.5 border-t border-[var(--border-primary)] pt-4">
+              <button autoFocus type="button" onClick={() => setConfirmingDelete(false)} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] px-4 py-2 text-[13px] font-medium text-[var(--fg-primary)] transition-colors hover:bg-[var(--bg-hover)]">Cancel</button>
+              <button type="button" onClick={() => { setConfirmingDelete(false); onDelete(); }} className="rounded-xl bg-[var(--status-danger-fg)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:brightness-95">Delete</button>
+            </div>
+          </section>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }
 
@@ -476,6 +515,9 @@ function UnifiedSidebarContent({
             >
               <Settings className="h-3.5 w-3.5" strokeWidth={1.75} />
             </Link>
+            <button type="button" onClick={() => void signOut({ callbackUrl: "/login" })} aria-label="Sign out" title="Sign out" className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--fg-secondary)] transition-colors hover:bg-[var(--bg-rail-hover)] hover:text-[var(--fg-primary)]">
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
           </div>
         </div>
       </div>
@@ -533,6 +575,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => { if (desktop.matches) setMobileMenuOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener("change", closeOnDesktop);
+    };
+  }, [mobileMenuOpen]);
 
   const toggleThemeQuick = () => {
     updateSettings({

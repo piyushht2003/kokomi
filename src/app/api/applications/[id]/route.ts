@@ -4,6 +4,7 @@ import { handleApiError, jsonError } from "@/lib/api-utils";
 import { hydrateTrackedApplication } from "@/lib/applications-service";
 import { prisma } from "@/lib/db";
 import type { ApplicationEvent } from "@/types/kokomi";
+import { getCurrentUserId } from "@/lib/current-user";
 
 const patchSchema = z.object({
   status: z
@@ -25,7 +26,8 @@ export async function PATCH(
 ) {
   try {
     const { id } = await context.params;
-    const existing = await prisma.trackedApplication.findUnique({ where: { id } });
+    const userId = await getCurrentUserId();
+    const existing = await prisma.trackedApplication.findFirst({ where: { id, userId } });
     if (!existing) return jsonError("Tracked application not found.", 404);
 
     const parsed = patchSchema.parse(await request.json());
@@ -123,7 +125,8 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    await prisma.trackedApplication.delete({ where: { id } }).catch(() => null);
+    const userId = await getCurrentUserId();
+    await prisma.trackedApplication.deleteMany({ where: { id, userId } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
     return handleApiError(err);

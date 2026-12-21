@@ -62,16 +62,18 @@ function BlossomCluster({
 export function SakuraDecor({
   subtle = false,
   collapsed = false,
+  landing = false,
 }: {
   subtle?: boolean;
   collapsed?: boolean;
+  landing?: boolean;
 }) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-y-0 left-0 right-0 top-14 z-0 overflow-hidden select-none transition-[opacity,left] duration-200 ease-out lg:top-0 ${
-        collapsed ? "lg:left-[60px]" : "lg:left-[248px]"
-      } ${subtle ? "opacity-50 dark:opacity-15" : "opacity-100 dark:opacity-30"}`}
+      className={`pointer-events-none fixed inset-y-0 left-0 right-0 overflow-hidden select-none transition-[opacity,left] duration-200 ease-out ${
+        landing ? "landing-sakura z-0" : `top-14 z-0 lg:top-0 ${collapsed ? "lg:left-[60px]" : "lg:left-[248px]"}`
+      } ${subtle ? "opacity-50 dark:opacity-28" : "opacity-100 dark:opacity-55"}`}
     >
       {/* Top-left corner spray tucked snugly at the very edge */}
       <svg

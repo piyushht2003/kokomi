@@ -6,6 +6,7 @@ import { buildApplicationPrepPack } from "@/lib/application-assistant";
 import { prisma } from "@/lib/db";
 import { hydrateOpportunity } from "@/lib/discovery/query-service";
 import { getFullCandidateProfile } from "@/lib/profile-service";
+import { getCurrentUserId } from "@/lib/current-user";
 
 const createApplicationSchema = z.object({
   discoveredJobId: z.string().min(1).optional(),
@@ -33,6 +34,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const userId = await getCurrentUserId();
     const parsed = createApplicationSchema.parse(await request.json());
     const profile = await getFullCandidateProfile();
 
@@ -56,7 +58,7 @@ export async function POST(request: Request) {
 
     if (parsed.discoveredJobId) {
       const existing = await prisma.trackedApplication.findFirst({
-        where: { discoveredJobId: parsed.discoveredJobId },
+        where: { userId, discoveredJobId: parsed.discoveredJobId },
       });
       if (existing) {
         return NextResponse.json({
@@ -101,6 +103,7 @@ export async function POST(request: Request) {
 
     const created = await prisma.trackedApplication.create({
       data: {
+        userId,
         discoveredJobId: parsed.discoveredJobId ?? null,
         title,
         company,

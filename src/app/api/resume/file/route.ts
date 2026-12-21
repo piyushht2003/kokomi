@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_PROFILE_ID, prisma } from "@/lib/db";
+import { prisma } from "@/lib/db";
 import { handleApiError, jsonError } from "@/lib/api-utils";
+import { getCurrentProfileId } from "@/lib/current-user";
 import { deleteResumeFile, readResumeFile } from "@/lib/resume/storage";
 
 export async function GET() {
   try {
+    const profileId = await getCurrentProfileId();
     const active = await prisma.resumeDocument.findFirst({
-      where: { profileId: DEFAULT_PROFILE_ID, isActive: true },
+      where: { profileId, isActive: true },
       orderBy: { uploadedAt: "desc" },
     });
 
@@ -35,8 +37,9 @@ export async function GET() {
 
 export async function DELETE() {
   try {
+    const profileId = await getCurrentProfileId();
     const activeDocs = await prisma.resumeDocument.findMany({
-      where: { profileId: DEFAULT_PROFILE_ID, isActive: true },
+      where: { profileId, isActive: true },
       select: { id: true, storedName: true, storagePath: true },
     });
 
@@ -45,7 +48,7 @@ export async function DELETE() {
     }
 
     await prisma.resumeDocument.updateMany({
-      where: { profileId: DEFAULT_PROFILE_ID, isActive: true },
+      where: { profileId, isActive: true },
       data: { isActive: false },
     });
 

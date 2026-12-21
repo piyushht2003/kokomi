@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getCurrentUserId } from "@/lib/current-user";
 import type {
   ApplicationEvent,
   ApplicationPrepPack,
@@ -43,7 +44,9 @@ export function hydrateTrackedApplication(
 }
 
 export async function listTrackedApplications(): Promise<TrackedApplicationItem[]> {
+  const userId = await getCurrentUserId();
   const rows = await prisma.trackedApplication.findMany({
+    where: { userId },
     orderBy: [{ updatedAt: "desc" }],
   });
   return rows.map(hydrateTrackedApplication);

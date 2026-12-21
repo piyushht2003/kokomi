@@ -9,10 +9,11 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/chat-routing.test.cjs tests/public-contacts.test.cjs tests/vacancy-resolver.test.cjs tests/conversation-ai.test.cjs tests/snov.test.cjs tests/resume-storage.test.cjs",
+    "test": "node --test tests/chat-routing.test.cjs tests/public-contacts.test.cjs tests/vacancy-resolver.test.cjs tests/conversation-ai.test.cjs tests/snov.test.cjs tests/resume-storage.test.cjs tests/auth-password.test.cjs",
     "test:neon": "node scripts/check-neon.cjs"
   },
   "dependencies": {
+    "@auth/prisma-adapter": "^2.11.3",
     "@aws-sdk/client-s3": "^3.1194.0",
     "@neon/config": "^1.18.1",
     "@neon/env": "^2.1.30",
@@ -22,6 +23,7 @@
     "@prisma/client": "^6.19.3",
     "lucide-react": "^1.89.0",
     "next": "16.5.1",
+    "next-auth": "^5.0.0-beta.32",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "unpdf": "^1.4.0",

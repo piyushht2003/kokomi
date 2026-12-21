@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/lib/api-utils";
-import { DEFAULT_PROFILE_ID, ensureCandidateProfile, prisma } from "@/lib/db";
+import { prisma } from "@/lib/db";
+import { getCurrentProfileId } from "@/lib/current-user";
 import { getFullCandidateProfile } from "@/lib/profile-service";
 
 const EducationCreateSchema = z.object({
@@ -14,12 +15,12 @@ const EducationCreateSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    await ensureCandidateProfile();
+    const profileId = await getCurrentProfileId();
     const parsed = EducationCreateSchema.parse(await request.json());
 
     await prisma.candidateEducation.create({
       data: {
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: profileId,
         institution: parsed.institution,
         degree: parsed.degree,
         graduationYear: parsed.graduationYear,
