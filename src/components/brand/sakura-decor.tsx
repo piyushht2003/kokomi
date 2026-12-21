@@ -13,11 +13,11 @@ interface FallingPetalSpec {
 }
 
 const FALLING_PETALS: FallingPetalSpec[] = [
-  { id: 1, left: "14%", size: 9, duration: "21s", delay: "-3s", opacity: 0.3, rotateStart: 15 },
-  { id: 2, left: "34%", size: 8, duration: "26s", delay: "-11s", opacity: 0.22, rotateStart: -22 },
-  { id: 3, left: "61%", size: 9, duration: "23s", delay: "-7s", opacity: 0.25, rotateStart: 36 },
-  { id: 4, left: "82%", size: 10, duration: "24s", delay: "-15s", opacity: 0.28, rotateStart: -14 },
-  { id: 5, left: "93%", size: 9, duration: "20s", delay: "-9s", opacity: 0.32, rotateStart: 28 },
+  { id: 1, left: "14%", size: 13, duration: "21s", delay: "-3s", opacity: 0.62, rotateStart: 15 },
+  { id: 2, left: "34%", size: 11, duration: "26s", delay: "-11s", opacity: 0.48, rotateStart: -22 },
+  { id: 3, left: "61%", size: 12, duration: "23s", delay: "-7s", opacity: 0.54, rotateStart: 36 },
+  { id: 4, left: "82%", size: 14, duration: "24s", delay: "-15s", opacity: 0.60, rotateStart: -14 },
+  { id: 5, left: "93%", size: 13, duration: "20s", delay: "-9s", opacity: 0.64, rotateStart: 28 },
 ];
 
 function BlossomCluster({
@@ -71,19 +71,19 @@ export function SakuraDecor({
       aria-hidden="true"
       className={`pointer-events-none fixed inset-y-0 left-0 right-0 top-14 z-0 overflow-hidden select-none transition-[opacity,left] duration-200 ease-out lg:top-0 ${
         collapsed ? "lg:left-[60px]" : "lg:left-[248px]"
-      } ${subtle ? "opacity-25 dark:opacity-15" : "opacity-65 dark:opacity-30"}`}
+      } ${subtle ? "opacity-50 dark:opacity-15" : "opacity-100 dark:opacity-30"}`}
     >
       {/* Top-left corner spray tucked snugly at the very edge */}
       <svg
         viewBox="0 0 180 120"
         fill="none"
-        className="absolute left-0 top-0 h-20 w-28 sm:h-24 sm:w-36"
+        className="absolute left-0 top-0 h-24 w-36 sm:h-28 sm:w-44"
       >
         <defs>
           <radialGradient id="sakuraPetalGrad" cx="50%" cy="35%" r="65%">
-            <stop offset="0%" stopColor="#FDEBF0" />
-            <stop offset="55%" stopColor="#F9C6D3" />
-            <stop offset="100%" stopColor="#EC88A1" />
+            <stop offset="0%" stopColor="var(--sakura-petal-start, #FAD5E0)" />
+            <stop offset="55%" stopColor="var(--sakura-petal-middle, #F19AB4)" />
+            <stop offset="100%" stopColor="var(--sakura-petal-end, #C75A7E)" />
           </radialGradient>
         </defs>
 
@@ -112,7 +112,7 @@ export function SakuraDecor({
       <svg
         viewBox="0 0 180 120"
         fill="none"
-        className="absolute bottom-0 right-0 h-20 w-28 rotate-180 sm:h-24 sm:w-36"
+        className="absolute bottom-0 right-0 h-24 w-36 rotate-180 sm:h-28 sm:w-44"
       >
         <path
           d="M-6 8 C24 18, 58 22, 102 10 C120 5, 134 0, 146 -4"
@@ -156,7 +156,7 @@ export function SakuraDecor({
           >
             <path
               d="M8 1.5 C10.8 2.2, 13 5.2, 12.2 8.8 C11.4 12.1, 8.6 14.5, 6.2 13.6 C3.8 12.7, 3.2 9.4, 4.4 6.2 C5.2 4.1, 6.6 2.8, 8 1.5 Z"
-              fill="#F2A3B8"
+              fill="#DB789A"
             />
           </svg>
         </span>

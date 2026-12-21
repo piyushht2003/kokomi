@@ -42,6 +42,9 @@
 }
 
 .dark {
+  --sakura-petal-start: #FDEBF0;
+  --sakura-petal-middle: #F9C6D3;
+  --sakura-petal-end: #EC88A1;
   --bg-primary: #0B090D;
   --bg-secondary: #19141B;
   --bg-sidebar: #100D12;
