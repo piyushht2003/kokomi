@@ -214,6 +214,11 @@ body {
   box-shadow: inset -1px 0 0 var(--glass-edge), 4px 0 24px rgba(121, 69, 82, 0.06);
 }
 
+.mobile-nav-panel {
+  background: var(--bg-secondary);
+  color: var(--fg-primary);
+}
+
 .glass-toolbar {
   background: var(--glass-surface);
   border-bottom: 1px solid var(--glass-edge);

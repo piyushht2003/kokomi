@@ -612,10 +612,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Navigation menu"
         >
           <div
-            className="fixed inset-0 bg-black/40 transition-opacity"
+            className="fixed inset-0 bg-black/25 transition-opacity"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="glass-sidebar relative z-10 h-full w-[272px] max-w-[85vw] border-r border-[var(--border-rail)] shadow-xl">
+          <div className="mobile-nav-panel relative z-10 h-full w-[272px] max-w-[85vw] border-r border-[var(--border-rail)] shadow-xl">
             <Suspense fallback={<SidebarNavFallback collapsed={false} />}>
               <UnifiedSidebarContent
                 collapsed={false}
