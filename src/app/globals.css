@@ -215,7 +215,7 @@ body {
 }
 
 .mobile-nav-panel {
-  background: var(--bg-secondary);
+  background: var(--bg-rail);
   color: var(--fg-primary);
 }
 
