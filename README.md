@@ -18,6 +18,8 @@ Add the same environment variables in the Vercel project. The build command is `
 
 The `prebuild` script runs `prisma migrate deploy` during Vercel production builds only. Use `npm run build` as the Vercel build command so npm runs this step. Preview and local builds skip migrations. Production requires `DATABASE_URL_UNPOOLED` to be reachable from the build environment.
 
+`vercel.json` sets the build command in the repository so a dashboard override cannot skip the migration step.
+
 The app currently uses one default candidate profile, so a public multi-user launch needs user accounts and per-user data separation. Existing PDFs on local disk are not uploaded automatically.
 
 ## Checks
