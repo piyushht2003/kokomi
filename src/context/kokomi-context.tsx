@@ -92,6 +92,7 @@ interface KokomiContextValue extends PersistedWorkspace {
   createNewChat: (title?: string) => Promise<ChatConversationDetail | null>;
   selectChat: (id: string) => Promise<void>;
   deleteChat: (id: string) => Promise<void>;
+  renameChat: (id: string, title: string) => Promise<boolean>;
   jobs: JobListing[];
   recruiters: RecruiterContact[];
   toast: ToastMessage | null;
@@ -487,6 +488,20 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
     },
     [notify]
   );
+
+  const renameChat = useCallback(async (id: string, title: string) => {
+    try {
+      const res = await apiJson<{ conversation: ChatConversationDetail }>(`/api/chat/conversations/${id}`, {
+        method: "PATCH", body: JSON.stringify({ title }),
+      });
+      setChatConversations((prev) => prev.map((chat) => chat.id === id ? { ...chat, title: res.conversation.title } : chat));
+      setActiveConversation((prev) => prev?.id === id ? { ...prev, title: res.conversation.title } : prev);
+      return true;
+    } catch {
+      notify("Could not rename conversation", "danger");
+      return false;
+    }
+  }, [notify]);
 
   const deleteChat = useCallback(
     async (id: string) => {
@@ -1497,6 +1512,7 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
       createNewChat,
       selectChat,
       deleteChat,
+      renameChat,
       jobs,
       recruiters,
       savedJobIds,
@@ -1569,6 +1585,7 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
       createNewChat,
       selectChat,
       deleteChat,
+      renameChat,
       jobs,
       recruiters,
       savedJobIds,

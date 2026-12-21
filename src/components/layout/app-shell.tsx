@@ -5,18 +5,19 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bookmark,
+  BriefcaseBusiness,
   ChevronDown,
   ChevronRight,
-  Compass,
   FileText,
+  House,
   Layers,
   LayoutDashboard,
   Mail,
   Menu,
-  MessageSquare,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Settings,
   SquarePen,
   Sun,
@@ -27,6 +28,7 @@ import {
 import { KokomiMark, KokomiWordmark } from "@/components/brand/kokomi-logo";
 import { SakuraDecor } from "@/components/brand/sakura-decor";
 import { useKokomi } from "@/context/kokomi-context";
+import type { ChatConversationSummary } from "@/types/kokomi";
 
 interface NavItem {
   label: string;
@@ -35,7 +37,36 @@ interface NavItem {
   count?: number;
 }
 
-const TOOL_PATHS = ["/discover", "/saved", "/contacts", "/outreach", "/overview"];
+const TOOL_PATHS = ["/contacts", "/outreach"];
+
+function ConversationRow({ chat, selected, onOpen, onRename, onDelete }: {
+  chat: ChatConversationSummary;
+  selected: boolean;
+  onOpen: () => void;
+  onRename: (title: string) => Promise<boolean>;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(chat.title);
+  return (
+    <div className={`group flex min-h-8 items-center gap-1 rounded-lg px-2.5 text-[12.5px] ${selected ? "bg-[var(--bg-rail-active)] text-[var(--accent-soft-fg)]" : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)]"}`}>
+      {editing ? (
+        <form className="flex min-w-0 flex-1 items-center gap-1" onSubmit={async (event) => {
+          event.preventDefault();
+          if (title.trim() && await onRename(title.trim())) setEditing(false);
+        }}>
+          <input autoFocus aria-label="Conversation title" maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditing(false); }} className="min-w-0 flex-1 rounded bg-[var(--bg-secondary)] px-1 py-1 text-[var(--fg-primary)]" />
+          <button type="submit" disabled={!title.trim()} className="text-[var(--accent-soft-fg)]">Save</button>
+          <button type="button" onClick={() => setEditing(false)} aria-label="Cancel rename"><X size={13} /></button>
+        </form>
+      ) : <>
+        <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate py-1.5 text-left">{chat.title}</button>
+        <button type="button" aria-label={`Rename ${chat.title}`} onClick={() => { setTitle(chat.title); setEditing(true); }} className="shrink-0 opacity-0 focus:opacity-100 group-hover:opacity-100"><Pencil size={12} /></button>
+        <button type="button" aria-label={`Delete ${chat.title}`} onClick={() => { if (window.confirm("Delete this conversation?")) onDelete(); }} className="shrink-0 opacity-0 hover:text-[var(--status-danger-fg)] focus:opacity-100 group-hover:opacity-100"><Trash2 size={12} /></button>
+      </>}
+    </div>
+  );
+}
 
 function UnifiedSidebarContent({
   collapsed,
@@ -61,6 +92,7 @@ function UnifiedSidebarContent({
     createNewChat,
     selectChat,
     deleteChat,
+    renameChat,
   } = useKokomi();
 
   const isToolRouteActive = TOOL_PATHS.some(
@@ -89,13 +121,16 @@ function UnifiedSidebarContent({
     profile.projects.filter((p) => !p.confirmed).length;
 
   const primaryItems: NavItem[] = [
-    { label: "Assistant", href: "/assistant", icon: MessageSquare },
+    { label: "Home", href: "/assistant", icon: House },
+    { label: "Job Intelligence", href: "/discover", icon: BriefcaseBusiness },
     {
-      label: "Resume & Profile",
+      label: "Resume Helper",
       href: "/resume",
       icon: FileText,
       count: unconfirmedItems || undefined,
     },
+    { label: "Career Insights", href: "/overview", icon: LayoutDashboard },
+    { label: "Saved Jobs", href: "/saved", icon: Bookmark, count: savedDiscoveredCount || undefined },
     {
       label: "Applications",
       href: "/applications",
@@ -105,13 +140,6 @@ function UnifiedSidebarContent({
   ];
 
   const toolItems: NavItem[] = [
-    { label: "Discover Jobs", href: "/discover", icon: Compass },
-    {
-      label: "Saved Jobs",
-      href: "/saved",
-      icon: Bookmark,
-      count: savedDiscoveredCount || undefined,
-    },
     { label: "Recruiter Contacts", href: "/contacts", icon: Users },
     {
       label: "Email Outreach",
@@ -119,7 +147,6 @@ function UnifiedSidebarContent({
       icon: Mail,
       count: draftsPendingCount || undefined,
     },
-    { label: "Overview", href: "/overview", icon: LayoutDashboard },
   ];
 
   const isRouteActive = (href: string) => {
@@ -261,7 +288,7 @@ function UnifiedSidebarContent({
           onClick={onCloseMobile}
           className="inline-flex items-center rounded-md px-1 py-1"
         >
-          <KokomiWordmark size="sm" tone="auto" />
+          <KokomiWordmark size="md" tone="auto" />
         </Link>
 
         {onCloseMobile ? (
@@ -310,7 +337,7 @@ function UnifiedSidebarContent({
                 key={item.href}
                 href={item.href}
                 onClick={onCloseMobile}
-                className={`flex h-8 items-center justify-between rounded-lg px-2.5 text-[13px] transition-colors ${
+                className={`flex h-10 items-center justify-between rounded-xl px-3 text-sm transition-colors ${
                   active
                     ? "bg-[var(--bg-rail-active)] font-medium text-[var(--accent-soft-fg)] shadow-[0_1px_2px_rgba(73,51,51,0.04)] ring-1 ring-[var(--border-rail)]"
                     : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)] hover:text-[var(--fg-primary)]"
@@ -396,32 +423,10 @@ function UnifiedSidebarContent({
               chatConversations.map((c) => {
                 const isSelected =
                   pathname === "/assistant" && activeConversation?.id === c.id;
-                return (
-                  <div
-                    key={c.id}
-                    className={`group flex h-8 items-center justify-between gap-1 rounded-lg px-2.5 text-[12.5px] transition-colors ${
-                      isSelected
-                        ? "bg-[var(--bg-rail-active)] font-medium text-[var(--accent-soft-fg)] shadow-[0_1px_2px_rgba(73,51,51,0.04)] ring-1 ring-[var(--border-rail)]"
-                        : "text-[var(--fg-secondary)] hover:bg-[var(--bg-rail-hover)] hover:text-[var(--fg-primary)]"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => void handleSelectThread(c.id)}
-                      className="min-w-0 flex-1 truncate text-left"
-                    >
-                      {c.title}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void deleteChat(c.id)}
-                      aria-label={`Delete conversation ${c.title}`}
-                      className="shrink-0 opacity-0 transition-opacity hover:text-[var(--status-danger-fg)] group-hover:opacity-100"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                );
+                return <ConversationRow key={c.id} chat={c} selected={isSelected}
+                  onOpen={() => void handleSelectThread(c.id)}
+                  onRename={(title) => renameChat(c.id, title)}
+                  onDelete={() => void deleteChat(c.id)} />;
               })
             )}
           </div>

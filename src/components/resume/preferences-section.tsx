@@ -21,7 +21,7 @@ const EXP_LEVELS: ExperienceLevelPreference[] = [
   "Staff+",
 ];
 
-export function PreferencesSection() {
+export function PreferencesSection({ onSaved }: { onSaved?: () => void } = {}) {
   const { profile, saveJobPreferences, notify } = useKokomi();
   const prefs = profile.jobPreferences;
 
@@ -85,6 +85,7 @@ export function PreferencesSection() {
         salaryCurrency: currency,
         confirmed: true,
       });
+      onSaved?.();
     } catch (err) {
       notify(
         err instanceof Error ? err.message : "Failed to save preferences",

@@ -17,3 +17,49 @@
 .account-notice { margin-top: 16px; }
 .account-switch { margin-top: 18px; }
 .account-switch a { color: #a94160; font-weight: 600; }
+
+.account-art { display: none; }
+.account-page[data-theme="dark"] {
+  --fg-primary: #f7eaf0;
+  background: #191518;
+  color: #f7eaf0;
+  color-scheme: dark;
+}
+.account-page[data-theme="dark"] .account-back,
+.account-page[data-theme="dark"] .account-intro,
+.account-page[data-theme="dark"] .account-switch,
+.account-page[data-theme="dark"] .account-notice { color: #c8b2bd; }
+.account-page[data-theme="dark"] .account-card {
+  background: #241e23;
+  border: 1px solid #49323f;
+  box-shadow: 0 20px 65px rgba(0, 0, 0, .24);
+}
+.account-page[data-theme="dark"] .account-eyebrow,
+.account-page[data-theme="dark"] .account-switch a { color: #f1a0bc; }
+.account-page[data-theme="dark"] .account-fields input,
+.account-page[data-theme="dark"] .account-google {
+  background: #30272e;
+  color: #f7eaf0;
+  border-color: #523c49;
+}
+.account-page[data-theme="dark"] .account-fields input::placeholder { color: #a78f9b; }
+.account-page[data-theme="dark"] .account-primary { background: #f19aba; color: #261821; }
+.account-page[data-theme="dark"] .account-divider { color: #bda3b0; }
+.account-page[data-theme="dark"] .account-divider::before,
+.account-page[data-theme="dark"] .account-divider::after { background: #49323f; }
+.account-page[data-theme="dark"] .account-fields input:focus-visible,
+.account-page[data-theme="dark"] a:focus-visible { outline-color: #f19aba; }
+@media (min-width: 900px) {
+  .account-page[data-theme="dark"] .account-content {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
+    align-items: center; gap: clamp(48px, 8vw, 120px);
+    max-width: 1040px; margin: clamp(50px, 10vh, 120px) auto 0;
+  }
+  .account-page[data-theme="dark"] .account-card { margin: 0; }
+  .account-page[data-theme="dark"] .account-art { display: block; min-width: 0; }
+  .account-art-svg { width: 100%; height: auto; }
+  .account-art-copy { margin-top: 12px; }
+  .account-art-copy strong { font-size: clamp(36px, 5vw, 64px); letter-spacing: -.065em; line-height: 1; }
+  .account-art-copy strong span { color: #f19aba; }
+  .account-art-copy p { margin-top: 8px; color: #c8b2bd; font-size: 17px; }
+}

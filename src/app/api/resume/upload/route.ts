@@ -11,7 +11,7 @@ import {
   PdfValidationError,
   validatePdfUpload,
 } from "@/lib/resume/pdf-extractor";
-import { deleteResumeFile, saveResumeFile } from "@/lib/resume/storage";
+import { deleteResumeFile, ResumeStorageError, saveResumeFile } from "@/lib/resume/storage";
 
 export async function POST(request: Request) {
   let savedFileName: string | null = null;
@@ -62,11 +62,12 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     if (savedFileName) {
-      await deleteResumeFile(savedFileName);
+      await deleteResumeFile(savedFileName).catch(() => undefined);
     }
     if (err instanceof PdfValidationError || err instanceof PdfExtractionError) {
       return jsonError(err.message, err.statusCode);
     }
+    if (err instanceof ResumeStorageError) return jsonError(err.message, 503);
     return handleApiError(err);
   }
 }

@@ -14,7 +14,7 @@ export async function GET() {
       return jsonError("No active resume file found.", 404);
     }
 
-    const buffer = await readResumeFile(active.storedName);
+    const buffer = await readResumeFile(active.storedName, active.storagePath);
     if (!buffer) {
       return jsonError("Stored PDF file is missing on disk.", 404);
     }
@@ -37,7 +37,7 @@ export async function DELETE() {
   try {
     const activeDocs = await prisma.resumeDocument.findMany({
       where: { profileId: DEFAULT_PROFILE_ID, isActive: true },
-      select: { id: true, storedName: true },
+      select: { id: true, storedName: true, storagePath: true },
     });
 
     if (activeDocs.length === 0) {
@@ -49,7 +49,7 @@ export async function DELETE() {
       data: { isActive: false },
     });
 
-    await Promise.all(activeDocs.map((d) => deleteResumeFile(d.storedName)));
+    await Promise.all(activeDocs.map((d) => deleteResumeFile(d.storedName, d.storagePath)));
     return NextResponse.json({ ok: true });
   } catch (err) {
     return handleApiError(err);

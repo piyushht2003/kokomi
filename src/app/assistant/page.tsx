@@ -1,5 +1,6 @@
 import { ChatWorkspace } from "@/components/chat/chat-workspace";
+import { WorkspaceOnboarding } from "@/components/onboarding/workspace-onboarding";
 
 export default function AssistantPage() {
-  return <ChatWorkspace />;
+  return <WorkspaceOnboarding><ChatWorkspace /></WorkspaceOnboarding>;
 }

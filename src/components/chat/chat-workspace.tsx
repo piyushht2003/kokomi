@@ -4,15 +4,16 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUp,
-  Ban,
   Briefcase,
   ExternalLink,
   Link2,
   Loader2,
-  MapPin,
+  Mail,
   Paperclip,
   SquarePen,
-  Star,
+  Sparkles,
+  Users,
+  ClipboardList,
   X,
 } from "lucide-react";
 import { KokomiMark } from "@/components/brand/kokomi-logo";
@@ -136,22 +137,11 @@ function FormattedAssistantText({ text }: { text: string }) {
 }
 
 const STARTER_PROMPTS = [
-  {
-    text: "Find qualified jobs matching my profile in India",
-    icon: Briefcase,
-  },
-  {
-    text: "Show only Bengaluru roles",
-    icon: MapPin,
-  },
-  {
-    text: "Exclude internships",
-    icon: Ban,
-  },
-  {
-    text: "Check fresher drives I qualify for",
-    icon: Star,
-  },
+  { text: "Find recruiters", icon: Users, prompt: "Find recruiters for this job." },
+  { text: "Analyze job", icon: Briefcase, paste: true },
+  { text: "Check eligibility", icon: Sparkles, prompt: "Am I eligible for this position?" },
+  { text: "Draft outreach", icon: Mail, prompt: "Draft an outreach email for this role." },
+  { text: "Track applications", icon: ClipboardList, href: "/applications" },
 ] as const;
 
 export function ChatWorkspace() {
@@ -188,6 +178,7 @@ export function ChatWorkspace() {
   const [chatError, setChatError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -428,7 +419,7 @@ export function ChatWorkspace() {
   return (
     <div className={`flex h-full w-full min-w-0 flex-col overflow-x-hidden bg-transparent ${isEmpty ? "chat-empty-layout" : ""}`}>
       {/* Minimal Single Top Bar */}
-      <header className="glass-toolbar flex h-14 shrink-0 items-center justify-between gap-2 px-4 sm:px-6">
+      {!isEmpty && <header className="glass-toolbar flex h-14 shrink-0 items-center justify-between gap-2 px-4 sm:px-6">
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--fg-secondary)]">
           {activeConversation?.title || "New job search"}
         </span>
@@ -451,23 +442,18 @@ export function ChatWorkspace() {
             <span className="hidden sm:inline">New chat</span>
           </button>
         </div>
-      </header>
+      </header>}
 
       {/* Scrollable Centered Conversation Stream */}
       <div className={isEmpty ? "chat-welcome-area px-4 sm:px-6" : "flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6"}>
-        <div className={isEmpty ? "mx-auto w-full min-w-0 max-w-[800px]" : "mx-auto w-full min-w-0 max-w-3xl"}>
+        <div className={isEmpty ? "mx-auto w-full min-w-0 max-w-[760px]" : "mx-auto w-full min-w-0 max-w-3xl"}>
           {isEmpty ? (
             <div className="chat-welcome">
-              <div className="mb-4 inline-flex items-center gap-2 text-[var(--accent-soft-fg)]">
-                <KokomiMark size={24} tone="sakura" />
-                <span className="text-sm font-medium">KOKOMI</span>
-              </div>
+              <div className="workspace-eyebrow"><KokomiMark size={20} tone="auto" /> KOKOMI</div>
               <h1 className="chat-welcome-title">
-                {profileLoaded && profile.fullName
-                  ? `Hello, ${profile.fullName.trim().split(/\s+/)[0]}.`
-                  : "Hello, I’m KOKOMI."}
+                {profile.fullName ? `Welcome back, ${profile.fullName.trim().split(/\s+/)[0]}.` : "Hello, I’m KOKOMI."}
               </h1>
-              <p className="chat-welcome-subtitle">What would you like to do today?</p>
+              <p className="chat-welcome-subtitle">What would you like to work on today?</p>
             </div>
           ) : (
             <div className="space-y-6 pb-4">
@@ -542,7 +528,7 @@ export function ChatWorkspace() {
 
       {/* Bottom Persistent Composer */}
       <div className={isEmpty ? "chat-welcome-composer shrink-0 px-4 sm:px-6" : "shrink-0 px-4 pb-4 pt-2 sm:px-6"}>
-        <div className={isEmpty ? "mx-auto w-full max-w-[800px] space-y-4" : "mx-auto w-full max-w-3xl space-y-2.5"}>
+        <div className={isEmpty ? "mx-auto w-full max-w-[760px] space-y-4" : "mx-auto w-full max-w-3xl space-y-2.5"}>
           {pasteBarOpen && (
             <Card className="space-y-2.5 p-3.5">
               <div className="flex items-center justify-between">
@@ -655,7 +641,8 @@ export function ChatWorkspace() {
             className="glass-composer rounded-2xl p-2.5"
           >
             <textarea
-              rows={2}
+              ref={composerRef}
+              rows={isEmpty ? 3 : 2}
               value={composerText}
               onChange={(e) => setComposerText(e.target.value)}
               onKeyDown={(e) => {
@@ -664,7 +651,7 @@ export function ChatWorkspace() {
                   void handleComposerSubmit();
                 }
               }}
-              placeholder="Ask KOKOMI to find jobs in Bengaluru, inspect a pasted URL, compare roles, find recruiters, or draft an email..."
+              placeholder={isEmpty ? "Paste a LinkedIn job URL or ask KOKOMI..." : "Ask KOKOMI about jobs, recruiters, or outreach..."}
               aria-label="Message KOKOMI"
               className="chat-input w-full resize-none border-0 bg-transparent px-2 py-1 text-sm text-[var(--fg-primary)] placeholder:text-[var(--fg-secondary)]"
             />
@@ -709,16 +696,21 @@ export function ChatWorkspace() {
             </div>
           </form>
           {isEmpty && (
-            <div className="flex flex-wrap gap-2" aria-label="Suggested prompts">
+            <div className="workspace-actions" aria-label="Suggested actions">
               {STARTER_PROMPTS.map((prompt) => {
                 const Icon = prompt.icon;
+                if ("href" in prompt) return <Link key={prompt.text} href={prompt.href} className="chat-suggestion workspace-action"><Icon size={16} />{prompt.text}</Link>;
                 return (
                   <button
                     key={prompt.text}
                     type="button"
                     disabled={sending}
-                    onClick={() => void sendTurn({ message: prompt.text })}
-                    className="chat-suggestion inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-left text-xs font-medium text-[var(--fg-secondary)]"
+                    onClick={() => {
+                      if ("paste" in prompt) setPasteBarOpen(true);
+                      else setComposerText(prompt.prompt);
+                      composerRef.current?.focus();
+                    }}
+                    className="chat-suggestion workspace-action"
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--accent-soft-fg)]" />
                     {prompt.text}

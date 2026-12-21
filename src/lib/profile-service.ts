@@ -214,7 +214,7 @@ export async function applyParsedResumeToDatabase(params: {
 
   const previousActiveResumes = await prisma.resumeDocument.findMany({
     where: { profileId: DEFAULT_PROFILE_ID, isActive: true },
-    select: { id: true, storedName: true },
+    select: { id: true, storedName: true, storagePath: true },
   });
 
   const existingProfile = await prisma.candidateProfile.findUnique({
@@ -447,7 +447,9 @@ export async function applyParsedResumeToDatabase(params: {
 
   // Clean up replaced local PDF files outside transaction
   await Promise.all(
-    previousActiveResumes.map((doc) => deleteResumeFile(doc.storedName))
+    previousActiveResumes.map((doc) => deleteResumeFile(doc.storedName, doc.storagePath).catch(() => {
+      console.warn("Could not remove a previously stored resume.");
+    }))
   );
 
   return getFullCandidateProfile();

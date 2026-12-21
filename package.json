@@ -9,7 +9,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/chat-routing.test.cjs tests/public-contacts.test.cjs tests/vacancy-resolver.test.cjs tests/conversation-ai.test.cjs tests/snov.test.cjs",
+    "test": "node --test tests/chat-routing.test.cjs tests/public-contacts.test.cjs tests/vacancy-resolver.test.cjs tests/conversation-ai.test.cjs tests/snov.test.cjs tests/resume-storage.test.cjs",
     "test:neon": "node scripts/check-neon.cjs"
   },
   "dependencies": {
