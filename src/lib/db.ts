@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { neonConfig } from "@neondatabase/serverless";
 import WebSocket from "ws";
 
@@ -9,10 +10,21 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+function databaseAdapter() {
+  const connectionString = process.env.DATABASE_URL ?? "";
+  let local = false;
+  try {
+    local = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(connectionString).hostname);
+  } catch {
+    // Prisma will report an invalid or missing connection string on use.
+  }
+  return local ? new PrismaPg({ connectionString }) : new PrismaNeon({ connectionString });
+}
+
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
-    adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL ?? "" }),
+    adapter: databaseAdapter(),
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 

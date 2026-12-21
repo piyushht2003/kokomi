@@ -10,6 +10,8 @@ KOKOMI is a career workspace for reviewing job links, researching publicly avail
 4. For a new, empty database, run `npx prisma migrate deploy`.
 5. Start the app with `npm run dev`.
 
+For local development without Neon connectivity, stop any existing Next.js dev server and run `npm run dev:local`. This starts a persistent local PostgreSQL instance, applies migrations, and starts KOKOMI. Local data stays in `.local-postgres/`. Press Ctrl+C to stop both processes. The local database is separate from Neon and is not deployed to Vercel. Run `npm run dev:local -- --check` to verify a local chat database write.
+
 The initial migration creates KOKOMI's tables. If the database already contains KOKOMI tables, review its schema and migration history before applying it. Existing local SQLite data is not copied automatically.
 
 ## Vercel
