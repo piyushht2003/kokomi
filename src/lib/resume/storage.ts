@@ -1,47 +1,47 @@
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
-const RESUME_STORAGE_DIR = path.resolve(process.cwd(), "storage", "resumes");
+export const RESUME_BUCKET = "kokomi-resumes";
+let client: S3Client | undefined;
+
+function storageClient(): S3Client {
+  const endpoint = process.env.AWS_ENDPOINT_URL_S3;
+  const region = process.env.AWS_REGION;
+  if (!endpoint || !region || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
+    throw new Error("Neon Object Storage is not configured.");
+  }
+  return client ??= new S3Client({ endpoint, region, forcePathStyle: true });
+}
+
+function validName(name: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/i.test(name);
+}
 
 export async function saveResumeFile(buffer: Buffer): Promise<{
   storedName: string;
   storagePath: string;
   sha256: string;
 }> {
-  await fs.mkdir(RESUME_STORAGE_DIR, { recursive: true });
   const storedName = `${crypto.randomUUID()}.pdf`;
-  const storagePath = path.join(RESUME_STORAGE_DIR, storedName);
   const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
-
-  await fs.writeFile(storagePath, buffer);
-  return { storedName, storagePath, sha256 };
+  await storageClient().send(new PutObjectCommand({
+    Bucket: RESUME_BUCKET, Key: storedName, Body: buffer, ContentType: "application/pdf",
+  }));
+  return { storedName, storagePath: `neon://${RESUME_BUCKET}/${storedName}`, sha256 };
 }
 
 export async function readResumeFile(storedName: string): Promise<Buffer | null> {
-  const safeName = path.basename(storedName);
-  if (!safeName || safeName !== storedName) {
-    return null;
-  }
-  const fullPath = path.join(RESUME_STORAGE_DIR, safeName);
-  if (!fullPath.startsWith(RESUME_STORAGE_DIR)) {
-    return null;
-  }
+  if (!validName(storedName)) return null;
   try {
-    return await fs.readFile(fullPath);
-  } catch {
-    return null;
+    const result = await storageClient().send(new GetObjectCommand({ Bucket: RESUME_BUCKET, Key: storedName }));
+    return result.Body ? Buffer.from(await result.Body.transformToByteArray()) : null;
+  } catch (error) {
+    if (error && typeof error === "object" && "name" in error && error.name === "NoSuchKey") return null;
+    throw error;
   }
 }
 
 export async function deleteResumeFile(storedName: string): Promise<void> {
-  const safeName = path.basename(storedName);
-  if (!safeName || safeName !== storedName) return;
-  const fullPath = path.join(RESUME_STORAGE_DIR, safeName);
-  if (!fullPath.startsWith(RESUME_STORAGE_DIR)) return;
-  try {
-    await fs.unlink(fullPath);
-  } catch {
-    // Ignore missing file on disk
-  }
+  if (!validName(storedName)) return;
+  await storageClient().send(new DeleteObjectCommand({ Bucket: RESUME_BUCKET, Key: storedName }));
 }

@@ -4,8 +4,8 @@ KOKOMI is a career workspace for reviewing job links, researching publicly avail
 
 ## Local development
 
-1. Install dependencies with `npm ci`.
-2. Copy `.env.example` to `.env` and set `DATABASE_URL` to a PostgreSQL connection URL.
+1. Use Node.js 22.20 or newer and install dependencies with `npm ci`.
+2. Copy `.env.example` to `.env`. Set `DATABASE_URL` to the pooled Neon connection and `DATABASE_URL_UNPOOLED` to the direct connection. Set the four `AWS_*` variables to the Neon Object Storage values.
 3. Set `GEMINI_API_KEY` for chat. Set `SERPAPI_API_KEY`, `SNOV_CLIENT_ID`, and `SNOV_CLIENT_SECRET` for the optional search and contact integrations.
 4. For a new, empty database, run `npx prisma migrate deploy`.
 5. Start the app with `npm run dev`.
@@ -14,10 +14,12 @@ The initial migration creates KOKOMI's tables. If the database already contains 
 
 ## Vercel
 
-Add the same environment variables in the Vercel project. Use your PostgreSQL provider's connection URL, preferably its pooled URL when available. The build command is `npm run build`. Apply the Prisma migration to the intended database before using the deployed app.
+Add the same environment variables in the Vercel project. The build command is `npm run build`. Apply the Prisma migration to the intended database before using the deployed app. Neon’s private `kokomi-resumes` bucket stores uploaded PDFs.
 
-Resume PDFs currently use local filesystem storage. A persistent file store is still needed for uploads and downloads on Vercel. The app also uses one default candidate profile, so a public multi-user launch needs user accounts and per-user data separation.
+The app currently uses one default candidate profile, so a public multi-user launch needs user accounts and per-user data separation. Existing PDFs on local disk are not uploaded automatically.
 
 ## Checks
 
 Run `npm test` and `npx tsc --noEmit`. The PostgreSQL persistence test runs when `TEST_DATABASE_URL` points to a separate, migrated test database.
+
+Run `npm run test:neon` to check the database and upload, download, and remove a temporary object from the configured bucket.

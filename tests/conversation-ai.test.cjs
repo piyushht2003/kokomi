@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const Module = require('node:module');
 const ts = require('typescript');
 const { PrismaClient } = require('@prisma/client');
+const { PrismaNeon } = require('@prisma/adapter-neon');
+const { neonConfig } = require('@neondatabase/serverless');
+neonConfig.webSocketConstructor = require('ws');
 
 require.extensions['.ts'] = (module, filename) => {
   const js = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
@@ -89,7 +92,8 @@ test('persists and reopens chat history in a PostgreSQL test database', {
 }, async () => {
   const url = process.env.TEST_DATABASE_URL;
   assert.match(url, /^postgres(?:ql)?:\/\//);
-  let client = new PrismaClient({ datasourceUrl: url });
+  const createClient = () => new PrismaClient({ adapter: new PrismaNeon({ connectionString: url }) });
+  let client = createClient();
   let conversationId;
   const originalLoad = Module._load;
   Module._load = function(request, parent, isMain) {
@@ -104,7 +108,7 @@ test('persists and reopens chat history in a PostgreSQL test database', {
     await service.appendChatMessage({ conversationId: conv.id, role: 'assistant', content: 'Hi',
       nextContext: { lastShownJobIds: ['job-1'], focusedJobId: 'job-1' } });
     await client.$disconnect();
-    client = new PrismaClient({ datasourceUrl: url });
+    client = createClient();
     const reopened = await service.getChatConversationDetail(conv.id);
     assert.deepEqual(reopened.messages.map((m) => m.content).sort(), ['Hello', 'Hi'].sort());
     assert.equal(reopened.context.focusedJobId, 'job-1');

@@ -7,15 +7,22 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/chat-routing.test.cjs tests/public-contacts.test.cjs tests/vacancy-resolver.test.cjs tests/conversation-ai.test.cjs tests/snov.test.cjs"
+    "test": "node --test tests/chat-routing.test.cjs tests/public-contacts.test.cjs tests/vacancy-resolver.test.cjs tests/conversation-ai.test.cjs tests/snov.test.cjs",
+    "test:neon": "node scripts/check-neon.cjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
+    "@neondatabase/serverless": "^1.2.2",
+    "@prisma/adapter-neon": "^6.19.3",
     "@prisma/client": "^6.19.3",
     "lucide-react": "^1.89.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "unpdf": "^1.4.0",
+    "ws": "^8.23.4",
     "zod": "^3.24.2"
   },
   "devDependencies": {
@@ -23,6 +30,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "prisma": "^6.19.3",
