@@ -426,9 +426,9 @@ export function ChatWorkspace() {
     profile.skills.some((s) => s.confirmed);
 
   return (
-    <div className="flex h-full w-full min-w-0 flex-col overflow-x-hidden bg-transparent">
+    <div className={`flex h-full w-full min-w-0 flex-col overflow-x-hidden bg-transparent ${isEmpty ? "chat-empty-layout" : ""}`}>
       {/* Minimal Single Top Bar */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-2 px-4 sm:px-6">
+      <header className="glass-toolbar flex h-14 shrink-0 items-center justify-between gap-2 px-4 sm:px-6">
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--fg-secondary)]">
           {activeConversation?.title || "New job search"}
         </span>
@@ -445,7 +445,7 @@ export function ChatWorkspace() {
             type="button"
             onClick={() => void createNewChat()}
             title="Start new chat"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)]"
+            className="glass-action inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)]"
           >
             <SquarePen className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">New chat</span>
@@ -454,64 +454,20 @@ export function ChatWorkspace() {
       </header>
 
       {/* Scrollable Centered Conversation Stream */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6">
-        <div className="mx-auto w-full min-w-0 max-w-3xl">
+      <div className={isEmpty ? "chat-welcome-area px-4 sm:px-6" : "flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6"}>
+        <div className={isEmpty ? "mx-auto w-full min-w-0 max-w-[800px]" : "mx-auto w-full min-w-0 max-w-3xl"}>
           {isEmpty ? (
-            <div className="flex min-h-[58vh] flex-col items-center justify-center space-y-6 text-center">
-              <div className="space-y-2.5">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-rail)] bg-[var(--accent-soft)] shadow-[0_2px_10px_rgba(232,117,145,0.14)]">
-                  <KokomiMark size={24} tone="sakura" />
-                </div>
-                <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--fg-primary)] sm:text-3xl">
-                  Your next opportunity starts here.
-                </h1>
-                <p className="mx-auto max-w-md text-xs leading-relaxed text-[var(--fg-secondary)] sm:text-sm">
-                  Ask me to find verified roles in India, inspect a job URL,
-                  check public recruiter leads, prepare application emails, or
-                  parse your PDF resume.
-                </p>
+            <div className="chat-welcome">
+              <div className="mb-4 inline-flex items-center gap-2 text-[var(--accent-soft-fg)]">
+                <KokomiMark size={24} tone="sakura" />
+                <span className="text-sm font-medium">KOKOMI</span>
               </div>
-
-              {/* Primary Entry Actions */}
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setPasteBarOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2.5 text-xs font-medium text-[var(--fg-primary)] shadow-[0_1px_2px_rgba(73,51,51,0.03)] transition-colors hover:border-[var(--border-strong)]"
-                >
-                  <Link2 className="h-3.5 w-3.5" />
-                  Paste job link
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-medium text-[var(--accent-fg)] shadow-[0_2px_8px_rgba(232,117,145,0.26)] transition-colors hover:bg-[var(--accent-hover)]"
-                >
-                  <Paperclip className="h-3.5 w-3.5" />
-                  Attach resume
-                </button>
-              </div>
-
-              {/* Quick Natural Queries */}
-              <div className="grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {STARTER_PROMPTS.map((prompt) => {
-                  const Icon = prompt.icon;
-                  return (
-                    <button
-                      key={prompt.text}
-                      type="button"
-                      disabled={sending}
-                      onClick={() => void sendTurn({ message: prompt.text })}
-                      className="flex items-center gap-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3.5 py-3 text-left text-xs font-medium text-[var(--fg-primary)] shadow-[0_1px_2px_rgba(73,51,51,0.03)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-muted)]/60"
-                    >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]">
-                        <Icon className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="leading-snug">{prompt.text}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <h1 className="chat-welcome-title">
+                {profileLoaded && profile.fullName
+                  ? `Hello, ${profile.fullName.trim().split(/\s+/)[0]}.`
+                  : "Hello, I’m KOKOMI."}
+              </h1>
+              <p className="chat-welcome-subtitle">What would you like to do today?</p>
             </div>
           ) : (
             <div className="space-y-6 pb-4">
@@ -533,7 +489,7 @@ export function ChatWorkspace() {
                   <div
                     className={
                       m.role === "user"
-                        ? "min-w-0 max-w-[82%] break-words [overflow-wrap:anywhere] rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2.5 text-sm text-[var(--fg-primary)] shadow-[0_1px_2px_rgba(73,51,51,0.03)]"
+                        ? "glass-tile min-w-0 max-w-[82%] break-words [overflow-wrap:anywhere] rounded-2xl border border-[var(--border-primary)] px-4 py-2.5 text-sm text-[var(--fg-primary)] shadow-[0_1px_2px_rgba(73,51,51,0.03)]"
                         : "min-w-0 flex-1"
                     }
                   >
@@ -585,8 +541,8 @@ export function ChatWorkspace() {
       </div>
 
       {/* Bottom Persistent Composer */}
-      <div className="shrink-0 bg-gradient-to-t from-[var(--bg-primary)] via-[var(--bg-primary)]/90 to-transparent px-4 pb-4 pt-2 sm:px-6">
-        <div className="mx-auto w-full max-w-3xl space-y-2.5">
+      <div className={isEmpty ? "chat-welcome-composer shrink-0 px-4 sm:px-6" : "shrink-0 px-4 pb-4 pt-2 sm:px-6"}>
+        <div className={isEmpty ? "mx-auto w-full max-w-[800px] space-y-4" : "mx-auto w-full max-w-3xl space-y-2.5"}>
           {pasteBarOpen && (
             <Card className="space-y-2.5 p-3.5">
               <div className="flex items-center justify-between">
@@ -696,7 +652,7 @@ export function ChatWorkspace() {
 
           <form
             onSubmit={handleComposerSubmit}
-            className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-2.5 shadow-[0_6px_24px_rgba(232,117,145,0.08)] focus-within:border-[var(--accent-primary)]"
+            className="glass-composer rounded-2xl p-2.5"
           >
             <textarea
               rows={2}
@@ -710,7 +666,7 @@ export function ChatWorkspace() {
               }}
               placeholder="Ask KOKOMI to find jobs in Bengaluru, inspect a pasted URL, compare roles, find recruiters, or draft an email..."
               aria-label="Message KOKOMI"
-              className="w-full resize-none bg-transparent px-2 py-1 text-sm text-[var(--fg-primary)] placeholder:text-[var(--fg-secondary)] focus:outline-none"
+              className="chat-input w-full resize-none border-0 bg-transparent px-2 py-1 text-sm text-[var(--fg-primary)] placeholder:text-[var(--fg-secondary)]"
             />
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
@@ -721,7 +677,7 @@ export function ChatWorkspace() {
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     pasteBarOpen
                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-fg)]"
-                      : "border-[var(--border-primary)] bg-[var(--bg-primary)] text-[var(--fg-primary)] hover:border-[var(--border-strong)]"
+                      : "glass-action border-[var(--border-primary)] text-[var(--fg-primary)] hover:border-[var(--border-strong)]"
                   }`}
                 >
                   <Link2 className="h-3.5 w-3.5" />
@@ -731,7 +687,7 @@ export function ChatWorkspace() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={Boolean(uploadState?.active)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
+                  className="glass-action inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
                 >
                   <Paperclip className="h-3.5 w-3.5" />
                   Attach resume
@@ -752,6 +708,25 @@ export function ChatWorkspace() {
               </button>
             </div>
           </form>
+          {isEmpty && (
+            <div className="flex flex-wrap gap-2" aria-label="Suggested prompts">
+              {STARTER_PROMPTS.map((prompt) => {
+                const Icon = prompt.icon;
+                return (
+                  <button
+                    key={prompt.text}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void sendTurn({ message: prompt.text })}
+                    className="chat-suggestion inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-left text-xs font-medium text-[var(--fg-secondary)]"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--accent-soft-fg)]" />
+                    {prompt.text}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

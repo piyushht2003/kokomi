@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
-import { KokomiProvider } from "@/context/kokomi-context";
-import { AppShell } from "@/components/layout/app-shell";
+import { AppFrame } from "@/components/layout/app-frame";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,9 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full bg-[var(--bg-primary)] text-[var(--fg-primary)]" suppressHydrationWarning>
-        <KokomiProvider>
-          <AppShell>{children}</AppShell>
-        </KokomiProvider>
+        <Suspense fallback={<div className="flex min-h-dvh items-center justify-center text-sm text-[var(--fg-secondary)]">Loading KOKOMI…</div>}>
+          <AppFrame>{children}</AppFrame>
+        </Suspense>
       </body>
     </html>
   );

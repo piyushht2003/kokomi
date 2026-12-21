@@ -13,7 +13,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`min-w-0 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] ${
+      className={`glass-panel min-w-0 rounded-xl border border-[var(--border-primary)] bg-[var(--glass-surface)] ${
         interactive
           ? "transition-[border-color,transform] duration-150 hover:border-[var(--border-strong)]"
           : ""

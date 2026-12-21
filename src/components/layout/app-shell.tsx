@@ -89,7 +89,7 @@ function UnifiedSidebarContent({
     profile.projects.filter((p) => !p.confirmed).length;
 
   const primaryItems: NavItem[] = [
-    { label: "Assistant", href: "/", icon: MessageSquare },
+    { label: "Assistant", href: "/assistant", icon: MessageSquare },
     {
       label: "Resume & Profile",
       href: "/resume",
@@ -123,7 +123,7 @@ function UnifiedSidebarContent({
   ];
 
   const isRouteActive = (href: string) => {
-    if (href === "/") return pathname === "/";
+    if (href === "/assistant") return pathname === "/assistant";
     if (href === "/discover" && pathname.startsWith("/jobs/")) return true;
     return pathname === href || pathname.startsWith(`${href}/`);
   };
@@ -131,16 +131,16 @@ function UnifiedSidebarContent({
   const handleNewChat = async () => {
     await createNewChat();
     onCloseMobile?.();
-    if (pathname !== "/") {
-      router.push("/");
+    if (pathname !== "/assistant") {
+      router.push("/assistant");
     }
   };
 
   const handleSelectThread = async (id: string) => {
     await selectChat(id);
     onCloseMobile?.();
-    if (pathname !== "/") {
-      router.push("/");
+    if (pathname !== "/assistant") {
+      router.push("/assistant");
     }
   };
 
@@ -253,7 +253,7 @@ function UnifiedSidebarContent({
   }
 
   return (
-    <div className="flex h-full flex-col justify-between bg-[var(--bg-rail)] text-[var(--fg-primary)]">
+    <div className="flex h-full flex-col justify-between bg-transparent text-[var(--fg-primary)]">
       {/* Top Bar */}
       <div className="flex h-14 shrink-0 items-center justify-between px-3.5">
         <Link
@@ -395,7 +395,7 @@ function UnifiedSidebarContent({
             ) : (
               chatConversations.map((c) => {
                 const isSelected =
-                  pathname === "/" && activeConversation?.id === c.id;
+                  pathname === "/assistant" && activeConversation?.id === c.id;
                 return (
                   <div
                     key={c.id}
@@ -498,7 +498,7 @@ function MainWorkspaceFrame({
   const pathname = usePathname();
   const leftPad = collapsed ? "lg:pl-[60px]" : "lg:pl-[248px]";
 
-  if (pathname === "/") {
+  if (pathname === "/assistant") {
     return (
       <main className={`relative z-10 min-w-0 transition-[padding] duration-200 ease-out ${leftPad}`}>
         <SakuraDecor collapsed={collapsed} />
@@ -545,10 +545,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .toUpperCase() || "KO";
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg-primary)] text-[var(--fg-primary)]">
+    <div className="kokomi-canvas relative min-h-screen overflow-x-clip text-[var(--fg-primary)]">
       {/* Desktop Unified Collapsible Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-30 hidden border-r border-[var(--border-rail)] transition-[width] duration-200 ease-out lg:block ${
+        className={`glass-sidebar fixed inset-y-0 left-0 z-30 hidden border-r border-[var(--border-rail)] transition-[width] duration-200 ease-out lg:block ${
           desktopCollapsed ? "w-[60px]" : "w-[248px]"
         }`}
       >
@@ -561,7 +561,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile & Tablet Clean Header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border-rail)] bg-[var(--bg-rail)] px-4 text-[var(--fg-primary)] lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between glass-toolbar border-b border-[var(--border-rail)] px-4 text-[var(--fg-primary)] lg:hidden">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -610,7 +610,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 bg-black/40 transition-opacity"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 h-full w-[272px] max-w-[85vw] border-r border-[var(--border-rail)] shadow-xl">
+          <div className="glass-sidebar relative z-10 h-full w-[272px] max-w-[85vw] border-r border-[var(--border-rail)] shadow-xl">
             <Suspense fallback={<SidebarNavFallback collapsed={false} />}>
               <UnifiedSidebarContent
                 collapsed={false}
