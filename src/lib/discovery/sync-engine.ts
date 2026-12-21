@@ -70,11 +70,9 @@ export async function ensureDiscoverySetup(): Promise<void> {
       ? Boolean(await prisma.watchlistCompany.findUnique({ where: { slug: "rubrik" } }))
       : false;
   if (watchlistCount === 0 || (watchlistCount === 17 && !hasRubrikSeed)) {
-    for (const entry of DEFAULT_WATCHLIST_COMPANIES) {
-      await prisma.watchlistCompany.upsert({
-        where: { slug: entry.slug },
-        update: {},
-        create: {
+    await prisma.watchlistCompany.createMany({
+      skipDuplicates: true,
+      data: DEFAULT_WATCHLIST_COMPANIES.map((entry) => ({
           name: entry.name,
           slug: entry.slug,
           careerUrl: entry.careerUrl,
@@ -83,33 +81,28 @@ export async function ensureDiscoverySetup(): Promise<void> {
           programmesJson: JSON.stringify(entry.programmes),
           isFresherTarget: entry.isFresherTarget,
           enabled: true,
-        },
-      });
-    }
+      })),
+    });
   }
 
-  for (const src of DEFAULT_DISCOVERY_SOURCES) {
-    await prisma.discoverySourceState.upsert({
-      where: { id: src.id },
-      update: {},
-      create: {
+  await prisma.discoverySourceState.createMany({
+    skipDuplicates: true,
+    data: DEFAULT_DISCOVERY_SOURCES.map((src) => ({
         id: src.id,
         displayName: src.displayName,
         category: src.category,
         enabled: true,
         accessStatus: "ready",
-      },
-    });
-  }
+    })),
+  });
 
-  await prisma.discoveryConfig.upsert({
-    where: { id: "default" },
-    update: {},
-    create: {
+  await prisma.discoveryConfig.createMany({
+    skipDuplicates: true,
+    data: [{
       id: "default",
       scheduleEnabled: false,
       intervalMinutes: 60,
-    },
+    }],
   });
 }
 
