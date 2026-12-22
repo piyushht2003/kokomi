@@ -367,6 +367,8 @@ export const INITIAL_OUTREACH: OutreachDraft[] = [
     id: "out-1",
     jobId: "job-2",
     recruiterId: "rec-4",
+    recipientEmail: "",
+    recipientName: "",
     subject: "Staff Frontend Engineer, Design Systems — Application",
     body: `Hi Devon,
 
@@ -384,6 +386,8 @@ Best regards`,
     id: "out-2",
     jobId: "job-3",
     recruiterId: "rec-2",
+    recipientEmail: "",
+    recipientName: "",
     subject: "Frontend Infrastructure Engineer at Northstar Systems",
     body: `Hi Marcus,
 
@@ -401,6 +405,8 @@ Best regards`,
     id: "out-3",
     jobId: "job-1",
     recruiterId: "rec-1",
+    recipientEmail: "",
+    recipientName: "",
     subject: "Thank you + notes ahead of Vellum Labs portfolio review",
     body: `Hi Elena,
 
@@ -410,17 +416,14 @@ Looking forward to Thursday.
 
 Best regards`,
     tone: "warm",
-    approved: true,
-    status: "sent_preview",
+    approved: false,
+    status: "draft",
     updatedAt: "2026-12-08",
-    sentAt: "2026-12-08 14:20",
   },
 ];
 
 export const INITIAL_SETTINGS: WorkspaceSettings = {
   theme: "light",
-  gmailConnectedPreview: false,
-  gmailAddress: "",
   defaultFollowUpDays: 5,
   emailSignature: "Best regards",
   showAiSuggestions: true,

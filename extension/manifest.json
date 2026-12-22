@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "KOKOMI Job Capture",
+  "version": "1.0.0",
+  "description": "Send a LinkedIn job posting you can view to your KOKOMI workspace.",
+  "permissions": ["activeTab", "tabs"],
+  "host_permissions": [
+    "https://www.linkedin.com/jobs/*",
+    "http://localhost:3000/*",
+    "https://kokomi-tan.vercel.app/*"
+  ],
+  "background": { "service_worker": "service-worker.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.linkedin.com/jobs/*"],
+      "js": ["linkedin-capture.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["http://localhost:3000/assistant*", "https://kokomi-tan.vercel.app/assistant*"],
+      "js": ["kokomi-bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

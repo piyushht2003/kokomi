@@ -433,10 +433,10 @@ export default function DashboardPage() {
                     <Badge
                       className="shrink-0 whitespace-nowrap"
                       tone={
-                        item.status === "sent_preview" ? "success" : "warning"
+                        item.status === "sent" ? "success" : "warning"
                       }
                     >
-                      {item.status === "sent_preview"
+                      {item.status === "sent"
                         ? "Approved"
                         : "Needs Approval"}
                     </Badge>

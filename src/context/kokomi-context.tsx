@@ -12,9 +12,7 @@ import React, {
 import {
   EMPTY_CANDIDATE_PROFILE,
   INITIAL_APPLICATIONS,
-  INITIAL_JOBS,
   INITIAL_OUTREACH,
-  INITIAL_RECRUITERS,
   INITIAL_SAVED_JOB_IDS,
   INITIAL_SETTINGS,
 } from "@/data/sample-data";
@@ -132,7 +130,8 @@ interface KokomiContextValue extends PersistedWorkspace {
   deleteTrackedApplication: (id: string) => Promise<void>;
   createDraftFromDiscoveredJob: (
     opp: DiscoveredOpportunity,
-    prepPack: ApplicationPrepPack
+    prepPack: ApplicationPrepPack,
+    recipient?: { email?: string; name?: string }
   ) => string;
   submitAnnouncementUrl: (input: {
     url: string;
@@ -231,54 +230,58 @@ interface KokomiContextValue extends PersistedWorkspace {
   createOrOpenDraft: (jobId: string, recruiterId?: string) => string;
   updateDraft: (
     draftId: string,
-    patch: Partial<Pick<OutreachDraft, "subject" | "body" | "approved" | "tone">>
+    patch: Partial<Pick<OutreachDraft, "subject" | "body" | "approved" | "tone" | "recipientEmail" | "recipientName">>
   ) => void;
   regenerateDraft: (draftId: string, tone: EmailTone) => void;
-  approveAndSendPreview: (draftId: string) => boolean;
+  markOutreachDraftSent: (draftId: string) => boolean;
   updateSettings: (patch: Partial<WorkspaceSettings>) => void;
   resetSampleWorkspace: () => void;
 }
 
-const STORAGE_KEY = "kokomi.workspace.v2";
+const STORAGE_KEY_PREFIX = "kokomi.workspace.v2.";
 
 const DEFAULT_PERSISTED: PersistedWorkspace = {
-  savedJobIds: INITIAL_SAVED_JOB_IDS,
-  applications: INITIAL_APPLICATIONS,
-  outreach: INITIAL_OUTREACH,
+  savedJobIds: [],
+  applications: [],
+  outreach: [],
   settings: INITIAL_SETTINGS,
 };
 
 let clientStoreReady = false;
+let activeStorageKey: string | null = null;
+let cachedStorageKey: string | null = null;
 let cachedRaw: string | null = null;
 let cachedSnapshot: PersistedWorkspace = DEFAULT_PERSISTED;
 const listeners = new Set<() => void>();
 
 function readWorkspaceSnapshot(): PersistedWorkspace {
-  if (typeof window === "undefined" || !clientStoreReady) {
+  if (typeof window === "undefined" || !clientStoreReady || !activeStorageKey) {
     return DEFAULT_PERSISTED;
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(activeStorageKey);
     if (!raw) {
+      cachedStorageKey = activeStorageKey;
       cachedRaw = null;
       cachedSnapshot = DEFAULT_PERSISTED;
       return cachedSnapshot;
     }
-    if (raw === cachedRaw) {
+    if (cachedStorageKey === activeStorageKey && raw === cachedRaw) {
       return cachedSnapshot;
     }
     const parsed = JSON.parse(raw) as Partial<PersistedWorkspace>;
+    cachedStorageKey = activeStorageKey;
     cachedRaw = raw;
     cachedSnapshot = {
       savedJobIds: Array.isArray(parsed.savedJobIds)
         ? parsed.savedJobIds
-        : INITIAL_SAVED_JOB_IDS,
+        : [],
       applications: Array.isArray(parsed.applications)
         ? parsed.applications
-        : INITIAL_APPLICATIONS,
+        : [],
       outreach: Array.isArray(parsed.outreach)
         ? parsed.outreach
-        : INITIAL_OUTREACH,
+        : [],
       settings: parsed.settings ?? INITIAL_SETTINGS,
     };
     return cachedSnapshot;
@@ -293,11 +296,12 @@ function writeWorkspaceSnapshot(
   const prev = readWorkspaceSnapshot();
   const next = updater(prev);
   cachedSnapshot = next;
+  cachedStorageKey = activeStorageKey;
   if (typeof window !== "undefined") {
     try {
       const serialized = JSON.stringify(next);
       cachedRaw = serialized;
-      window.localStorage.setItem(STORAGE_KEY, serialized);
+      if (activeStorageKey) window.localStorage.setItem(activeStorageKey, serialized);
     } catch {
       // Ignore storage quota errors
     }
@@ -308,7 +312,7 @@ function writeWorkspaceSnapshot(
 function subscribeWorkspace(listener: () => void) {
   listeners.add(listener);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) listener();
+    if (e.key === activeStorageKey) listener();
   };
   if (typeof window !== "undefined") {
     window.addEventListener("storage", onStorage);
@@ -376,8 +380,8 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
     useState<ChatConversationDetail | null>(null);
   const [chatThreadsLoaded, setChatThreadsLoaded] = useState(false);
 
-  const [jobs] = useState<JobListing[]>(INITIAL_JOBS);
-  const [recruiters] = useState<RecruiterContact[]>(INITIAL_RECRUITERS);
+  const [jobs] = useState<JobListing[]>([]);
+  const [recruiters] = useState<RecruiterContact[]>([]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const { savedJobIds, applications, outreach, settings } = workspace;
@@ -534,10 +538,6 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
   }, [notify]);
 
   useEffect(() => {
-    if (!clientStoreReady) {
-      clientStoreReady = true;
-      listeners.forEach((listener) => listener());
-    }
     let active = true;
     Promise.all([
       fetch("/api/profile", { cache: "no-store" }).then((r) => r.json()),
@@ -547,7 +547,18 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
     ])
       .then(async ([profileRes, discRes, appsRes, chatRes]) => {
         if (!active) return;
-        if (profileRes?.profile) setProfile(profileRes.profile);
+        if (profileRes?.profile) {
+          setProfile(profileRes.profile);
+          const nextStorageKey = `${STORAGE_KEY_PREFIX}${profileRes.profile.id}`;
+          if (activeStorageKey !== nextStorageKey) {
+            activeStorageKey = nextStorageKey;
+            cachedStorageKey = null;
+            cachedRaw = null;
+            cachedSnapshot = DEFAULT_PERSISTED;
+          }
+          clientStoreReady = true;
+          listeners.forEach((listener) => listener());
+        }
         if (profileRes?.aiStatus) setAiStatus(profileRes.aiStatus);
         if (discRes && Array.isArray(discRes.opportunities)) {
           setDiscoveryData(discRes as DiscoveryDashboardPayload);
@@ -753,12 +764,14 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const createDraftFromDiscoveredJob = useCallback(
-    (opp: DiscoveredOpportunity, prepPack: ApplicationPrepPack) => {
+    (opp: DiscoveredOpportunity, prepPack: ApplicationPrepPack, recipient?: { email?: string; name?: string }) => {
       const id = `out-${Date.now()}`;
       const newDraft: OutreachDraft = {
         id,
         jobId: opp.id,
         recruiterId: prepPack.recruiterContacts[0]?.email || "",
+        recipientEmail: recipient?.email || prepPack.recruiterContacts[0]?.email || "",
+        recipientName: recipient?.name || prepPack.recruiterContacts[0]?.name || "",
         subject: prepPack.tailoredEmailSubject,
         body: prepPack.tailoredEmailBody,
         tone: "concise",
@@ -1323,6 +1336,10 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
       if (existing) return existing.id;
 
       const job = jobs.find((j) => j.id === jobId) ?? jobs[0];
+      if (!job) {
+        notify("Open a discovered job to create an outreach draft.", "warning");
+        return "";
+      }
       const targetRecruiterId = recruiterId ?? job.recruiterId;
       const recruiter = recruiters.find((r) => r.id === targetRecruiterId);
       const generated = generatePersonalizedEmail(
@@ -1338,6 +1355,8 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
         id,
         jobId: job.id,
         recruiterId: targetRecruiterId,
+        recipientEmail: recruiter?.email || "",
+        recipientName: recruiter?.name || "",
         subject: generated.subject,
         body: generated.body,
         tone: "concise",
@@ -1415,7 +1434,7 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
     [jobs, notify, profile, recruiters]
   );
 
-  const approveAndSendPreview = useCallback(
+  const markOutreachDraftSent = useCallback(
     (draftId: string) => {
       const current = readWorkspaceSnapshot();
       const draft = current.outreach.find((d) => d.id === draftId);
@@ -1435,7 +1454,7 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
           d.id === draftId
             ? {
                 ...d,
-                status: "sent_preview",
+                status: "sent",
                 sentAt: stamp,
                 updatedAt: stamp.slice(0, 10),
               }
@@ -1443,12 +1462,7 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
 
-      notify(
-        current.settings.gmailConnectedPreview
-          ? "Approved & logged in preview outreach history"
-          : "Draft approved & recorded in local preview history (no real email sent)",
-        "success"
-      );
+      notify("Email sent and added to this workspace’s sent history", "success");
       return true;
     },
     [notify]
@@ -1467,10 +1481,11 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
 
   const resetSampleWorkspace = useCallback(() => {
     cachedRaw = null;
-    cachedSnapshot = DEFAULT_PERSISTED;
+    cachedStorageKey = activeStorageKey;
+    cachedSnapshot = { ...DEFAULT_PERSISTED, savedJobIds: INITIAL_SAVED_JOB_IDS, applications: INITIAL_APPLICATIONS, outreach: INITIAL_OUTREACH };
     if (typeof window !== "undefined") {
       try {
-        window.localStorage.removeItem(STORAGE_KEY);
+        if (activeStorageKey) window.localStorage.setItem(activeStorageKey, JSON.stringify(cachedSnapshot));
       } catch {
         // Ignore storage error
       }
@@ -1550,7 +1565,7 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
       createOrOpenDraft,
       updateDraft,
       regenerateDraft,
-      approveAndSendPreview,
+      markOutreachDraftSent,
       updateSettings,
       resetSampleWorkspace,
     }),
@@ -1623,7 +1638,7 @@ export function KokomiProvider({ children }: { children: React.ReactNode }) {
       createOrOpenDraft,
       updateDraft,
       regenerateDraft,
-      approveAndSendPreview,
+      markOutreachDraftSent,
       updateSettings,
       resetSampleWorkspace,
     ]

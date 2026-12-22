@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useKokomi } from "@/context/kokomi-context";
+import { useGmailConnection } from "@/components/outreach/use-gmail-connection";
 import type { EmailTone } from "@/types/kokomi";
 
 function OutreachWorkspace() {
@@ -29,13 +30,13 @@ function OutreachWorkspace() {
     jobs,
     discoveryData,
     recruiters,
-    settings,
     updateDraft,
     regenerateDraft,
-    approveAndSendPreview,
-    updateSettings,
+    markOutreachDraftSent,
     notify,
   } = useKokomi();
+  const gmail = useGmailConnection();
+  const [sending, setSending] = useState(false);
 
   const [userTab, setUserTab] = useState<"drafts" | "sent" | null>(null);
   const [userSelectedId, setUserSelectedId] = useState<string | null>(null);
@@ -45,7 +46,7 @@ function OutreachWorkspace() {
     : undefined;
 
   const activeTab: "drafts" | "sent" =
-    userTab ?? (requestedMatch?.status === "sent_preview" ? "sent" : "drafts");
+    userTab ?? (requestedMatch?.status === "sent" ? "sent" : "drafts");
   const selectedId = userSelectedId ?? requestedDraftId;
 
   const drafts = useMemo(
@@ -53,7 +54,7 @@ function OutreachWorkspace() {
     [outreach]
   );
   const sentHistory = useMemo(
-    () => outreach.filter((d) => d.status === "sent_preview"),
+    () => outreach.filter((d) => d.status === "sent"),
     [outreach]
   );
 
@@ -90,40 +91,63 @@ function OutreachWorkspace() {
   };
 
   const mailtoHref =
-    currentDraft && currentRecruiter
-      ? `mailto:${encodeURIComponent(currentRecruiter.email)}?subject=${encodeURIComponent(
+    currentDraft && (currentDraft.recipientEmail || currentRecruiter?.email)
+      ? `mailto:${encodeURIComponent(currentDraft.recipientEmail || currentRecruiter?.email || "")}?subject=${encodeURIComponent(
           currentDraft.subject
         )}&body=${encodeURIComponent(currentDraft.body)}`
       : undefined;
+
+  const sendApprovedDraft = async () => {
+    if (!currentDraft || !currentDraft.approved) {
+      notify("Review the draft and confirm approval before sending.", "warning");
+      return;
+    }
+    if (!gmail.connected) {
+      notify("Connect Gmail in Settings before sending.", "warning");
+      return;
+    }
+    const recipient = currentRecruiter?.email?.trim();
+    if (!recipient) {
+      notify("This draft has no verified recipient address. Add or select a public contact first.", "warning");
+      return;
+    }
+    setSending(true);
+    try {
+      const response = await fetch("/api/gmail/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved: true, to: recipient, subject: currentDraft.subject, body: currentDraft.body }),
+      });
+      const result = await response.json().catch(() => ({})) as { sent?: boolean; error?: string };
+      if (!response.ok || !result.sent) throw new Error(result.error || "Gmail could not send the message.");
+      markOutreachDraftSent(currentDraft.id);
+      await gmail.refresh();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Gmail could not send the message.", "danger");
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader
         meta={
-          <Badge tone={settings.gmailConnectedPreview ? "success" : "warning"}>
-            {settings.gmailConnectedPreview
-              ? `Gmail preview · ${settings.gmailAddress}`
-              : "Gmail not connected · Preview mode"}
+          <Badge tone={gmail.connected ? "success" : "warning"}>
+            {gmail.loading ? "Checking Gmail…" : gmail.connected ? `Gmail · ${gmail.email || "Connected"}` : "Gmail not connected"}
           </Badge>
         }
         title="Email Outreach"
         subtitle="Review, edit, and explicitly approve personalized outreach emails before anything is sent."
-        actions={
-          <button
-            type="button"
-            onClick={() =>
-              updateSettings({
-                gmailConnectedPreview: !settings.gmailConnectedPreview,
-              })
-            }
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)]"
-          >
-            <Mail className="h-3.5 w-3.5" />
-            {settings.gmailConnectedPreview
-              ? "Disconnect preview Gmail"
-              : "Enable Gmail preview status"}
-          </button>
-        }
+        actions={gmail.connected ? (
+            <button type="button" onClick={() => void gmail.disconnect()} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-strong)]">
+              <Mail className="h-3.5 w-3.5" />Disconnect Gmail
+            </button>
+          ) : (
+            <button type="button" onClick={gmail.connect} disabled={gmail.loading} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-strong)] disabled:opacity-50">
+              <Mail className="h-3.5 w-3.5" />Connect Gmail
+            </button>
+          )}
       />
 
       {/* Honest Gmail Integration Notice */}
@@ -135,9 +159,7 @@ function OutreachWorkspace() {
               Human-in-the-loop outreach safeguard
             </p>
             <p className="text-[var(--fg-secondary)]">
-              Drafts never auto-send. In this local preview, approving records
-              the email in Sent History without transmitting via live Gmail
-              OAuth — or use &ldquo;Open in Mail app&rdquo; to send directly.
+              Drafts never auto-send. Sending requires a connected Google account, a visible recipient address, and your explicit approval.
             </p>
           </div>
         </div>
@@ -230,10 +252,10 @@ function OutreachWorkspace() {
                     </span>
                     <Badge
                       tone={
-                        item.status === "sent_preview" ? "success" : "warning"
+                        item.status === "sent" ? "success" : "warning"
                       }
                     >
-                      {item.status === "sent_preview" ? "Sent" : "Draft"}
+                      {item.status === "sent" ? "Sent" : "Draft"}
                     </Badge>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-[var(--fg-secondary)]">
@@ -315,6 +337,18 @@ function OutreachWorkspace() {
               </div>
 
               <div className="space-y-4">
+                {currentDraft.status === "draft" && (
+                  <label className="block space-y-1.5 text-xs">
+                    <span className="font-medium text-[var(--fg-secondary)]">Recipient email · review before sending</span>
+                    <input
+                      type="email"
+                      value={currentDraft.recipientEmail || currentRecruiter?.email || ""}
+                      onChange={(event) => updateDraft(currentDraft.id, { recipientEmail: event.target.value, approved: false })}
+                      placeholder="recruiter@company.com"
+                      className="h-10 w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 text-sm text-[var(--fg-primary)]"
+                    />
+                  </label>
+                )}
                 <label className="block space-y-1.5 text-xs">
                   <span className="font-medium text-[var(--fg-secondary)]">
                     Subject
@@ -322,7 +356,7 @@ function OutreachWorkspace() {
                   <input
                     type="text"
                     value={currentDraft.subject}
-                    readOnly={currentDraft.status === "sent_preview"}
+                    readOnly={currentDraft.status === "sent"}
                     onChange={(e) =>
                       updateDraft(currentDraft.id, {
                         subject: e.target.value,
@@ -340,7 +374,7 @@ function OutreachWorkspace() {
                   <textarea
                     rows={12}
                     value={currentDraft.body}
-                    readOnly={currentDraft.status === "sent_preview"}
+                    readOnly={currentDraft.status === "sent"}
                     onChange={(e) =>
                       updateDraft(currentDraft.id, {
                         body: e.target.value,
@@ -394,14 +428,12 @@ function OutreachWorkspace() {
 
                     <button
                       type="button"
-                      disabled={!currentDraft.approved}
-                      onClick={() => approveAndSendPreview(currentDraft.id)}
+                      disabled={!currentDraft.approved || !gmail.connected || !(currentDraft.recipientEmail || currentRecruiter?.email) || sending}
+                      onClick={() => void sendApprovedDraft()}
                       className="inline-flex items-center gap-2 rounded-lg bg-[var(--fg-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Send className="h-3.5 w-3.5" />
-                      {settings.gmailConnectedPreview
-                        ? "Send via Gmail (Preview)"
-                        : "Approve & Log Preview Send"}
+                      {sending ? "Sending…" : "Send via Gmail"}
                     </button>
                   </div>
 
@@ -418,7 +450,7 @@ function OutreachWorkspace() {
                   <div className="flex items-center gap-2 text-xs text-[var(--status-success-fg)]">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>
-                      Approved & recorded in preview history at{" "}
+                      Sent via Gmail at{" "}
                       <span className="font-mono">{currentDraft.sentAt}</span>
                     </span>
                   </div>

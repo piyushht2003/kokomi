@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronRight,
   FileText,
-  House,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -160,7 +159,6 @@ function UnifiedSidebarContent({
     profile.projects.filter((p) => !p.confirmed).length;
 
   const primaryItems: NavItem[] = [
-    { label: "Home", href: "/assistant", icon: House },
     { label: "Job Intelligence", href: "/discover", icon: BriefcaseBusiness },
     {
       label: "Resume Helper",

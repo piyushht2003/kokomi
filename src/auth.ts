@@ -23,7 +23,11 @@ const providers = [
     },
   }),
   ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
-    ? [Google({ clientId: process.env.AUTH_GOOGLE_ID, clientSecret: process.env.AUTH_GOOGLE_SECRET })]
+    ? [Google({
+        clientId: process.env.AUTH_GOOGLE_ID,
+        clientSecret: process.env.AUTH_GOOGLE_SECRET,
+        allowDangerousEmailAccountLinking: true,
+      })]
     : []),
 ];
 
@@ -42,8 +46,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return session;
     },
     async signIn({ account, profile }) {
-      // Do not let Google silently link a different identity to a local account by email.
-      if (account?.provider === "google" && profile && "email_verified" in profile && profile.email_verified === false) return false;
+      // Auth.js may link by email only when Google has verified the address.
+      if (account?.provider === "google" && (!profile || !("email_verified" in profile) || profile.email_verified !== true)) return false;
       return true;
     },
   },

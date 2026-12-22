@@ -29,13 +29,12 @@ import {
 } from "@/components/chat/linkedin-intelligence-card";
 import { MatchPill } from "@/components/ui/match-pill";
 import { useKokomi } from "@/context/kokomi-context";
+import { useGmailConnection } from "@/components/outreach/use-gmail-connection";
 import { formatCompactUrl } from "@/lib/url-display";
 import type {
   ChatAttachment,
   DiscoveredOpportunity,
-  ExperienceLevelPreference,
   RecruiterLookupResult,
-  WorkMode,
 } from "@/types/kokomi";
 
 export type ChatAttachmentHandlers = LinkedInChatActionHandlers;
@@ -393,56 +392,25 @@ function ResumeOnboardingCard({
   const {
     profile,
     confirmAllProfile,
-    savePersonalProfile,
     saveJobPreferences,
-    addEducation,
     notify,
   } = useKokomi();
 
-  const [yearsExp, setYearsExp] = useState(
-    profile.yearsExperience !== null ? String(profile.yearsExperience) : ""
-  );
-  const [fresher, setFresher] = useState<boolean>(
-    profile.identifiesAsFresher ?? true
-  );
-  const [titles, setTitles] = useState(
-    profile.jobPreferences.preferredTitles.join(", ") ||
-      profile.headline ||
-      ""
-  );
   const [cities, setCities] = useState(
     profile.jobPreferences.preferredLocations.join(", ") || ""
   );
-  const [workModes, setWorkModes] = useState<WorkMode[]>(
-    profile.jobPreferences.workModes.length > 0
-      ? profile.jobPreferences.workModes
-      : ["Hybrid", "Remote"]
-  );
-  const [expLevel, setExpLevel] = useState<ExperienceLevelPreference>(
-    profile.jobPreferences.experienceLevel || "Entry"
-  );
-  const [degreeInput, setDegreeInput] = useState(
-    profile.education[0]?.degree || ""
-  );
-  const [institutionInput, setInstitutionInput] = useState(
-    profile.education[0]?.institution || ""
-  );
-  const [gradYearInput, setGradYearInput] = useState(
-    profile.education[0]?.graduationYear || ""
+  const [employmentTypes, setEmploymentTypes] = useState<string[]>(
+    profile.jobPreferences.employmentTypes
   );
   const [saving, setSaving] = useState(false);
 
   const missing = attachment.missingPreferences;
-  const needExp = missing.includes("experienceConfirmation");
-  const needTitles = missing.includes("preferredTitles");
   const needCities = missing.includes("preferredLocations");
-  const needModes = missing.includes("workModes");
-  const needLevel = missing.includes("experienceLevel");
-  const needEdu = missing.includes("education");
+  const needEmploymentTypes = missing.includes("employmentTypes");
 
-  const toggleMode = (mode: WorkMode) => {
-    setWorkModes((prev) =>
-      prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode]
+  const toggleEmploymentType = (type: string) => {
+    setEmploymentTypes((prev) =>
+      prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
     );
   };
 
@@ -453,36 +421,14 @@ function ResumeOnboardingCard({
       if (attachment.unconfirmedCount > 0) {
         await confirmAllProfile();
       }
-      if (needExp) {
-        const yrs = yearsExp.trim() === "" ? 0 : Math.max(0, Number(yearsExp));
-        await savePersonalProfile({
-          yearsExperience: Number.isNaN(yrs) ? 0 : Math.round(yrs),
-          identifiesAsFresher: yrs === 0 ? fresher : false,
-          experienceConfirmed: true,
-        });
-      }
-      if (needEdu && degreeInput.trim() && profile.education.length === 0) {
-        await addEducation({
-          institution: institutionInput.trim() || "University",
-          degree: degreeInput.trim(),
-          graduationYear: gradYearInput.trim(),
-          gradeOrCgpa: "",
-          confirmed: true,
-        });
-      }
-      if (needTitles || needCities || needModes || needLevel) {
+      if (needCities || needEmploymentTypes) {
         await saveJobPreferences({
           ...profile.jobPreferences,
-          preferredTitles: titles
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean),
           preferredLocations: cities
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean),
-          workModes,
-          experienceLevel: expLevel,
+          employmentTypes,
           confirmed: true,
         });
       }
@@ -591,53 +537,6 @@ function ResumeOnboardingCard({
             </p>
           )}
 
-          {needExp && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className="space-y-1">
-                <span className="block text-[11px] font-medium text-[var(--fg-secondary)]">
-                  Professional experience (years)
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  max={40}
-                  value={yearsExp}
-                  onChange={(e) => setYearsExp(e.target.value)}
-                  placeholder="0"
-                  required
-                  className="h-8 w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-                />
-              </label>
-              <label className="flex items-end gap-2 pb-1.5">
-                <input
-                  type="checkbox"
-                  checked={fresher}
-                  onChange={(e) => setFresher(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent-primary)]"
-                />
-                <span className="text-[11px] text-[var(--fg-primary)]">
-                  Apply as fresher / recent grad
-                </span>
-              </label>
-            </div>
-          )}
-
-          {needTitles && (
-            <label className="block space-y-1">
-              <span className="block text-[11px] font-medium text-[var(--fg-secondary)]">
-                Target roles (comma-separated)
-              </span>
-              <input
-                type="text"
-                value={titles}
-                onChange={(e) => setTitles(e.target.value)}
-                placeholder="Software Engineer, Frontend Developer"
-                required
-                className="h-8 w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-              />
-            </label>
-          )}
-
           {needCities && (
             <label className="block space-y-1">
               <span className="block text-[11px] font-medium text-[var(--fg-secondary)]">
@@ -654,73 +553,27 @@ function ResumeOnboardingCard({
             </label>
           )}
 
-          {needModes && (
+          {needEmploymentTypes && (
             <div className="space-y-1">
               <span className="block text-[11px] font-medium text-[var(--fg-secondary)]">
-                Work arrangement
+                Job type
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {(["Remote", "Hybrid", "On-site"] as const).map((m) => (
+                {["Full-time", "Internship", "Contract", "Part-time"].map((type) => (
                   <button
-                    key={m}
+                    key={type}
                     type="button"
-                    onClick={() => toggleMode(m)}
+                    onClick={() => toggleEmploymentType(type)}
                     className={`rounded-md border px-2.5 py-1 text-[11px] font-medium ${
-                      workModes.includes(m)
+                      employmentTypes.includes(type)
                         ? "border-[var(--fg-primary)] bg-[var(--fg-primary)] text-[var(--bg-primary)]"
                         : "border-[var(--border-primary)] bg-[var(--bg-primary)] text-[var(--fg-secondary)]"
                     }`}
                   >
-                    {m}
+                    {type}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          {needLevel && (
-            <label className="block space-y-1">
-              <span className="block text-[11px] font-medium text-[var(--fg-secondary)]">
-                Experience level
-              </span>
-              <select
-                value={expLevel}
-                onChange={(e) =>
-                  setExpLevel(e.target.value as ExperienceLevelPreference)
-                }
-                className="h-8 w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 text-xs"
-              >
-                <option value="Entry">Entry / Fresher</option>
-                <option value="Mid">Mid-level</option>
-                <option value="Senior">Senior</option>
-                <option value="Staff+">Staff+</option>
-              </select>
-            </label>
-          )}
-
-          {needEdu && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <input
-                type="text"
-                value={degreeInput}
-                onChange={(e) => setDegreeInput(e.target.value)}
-                placeholder="Degree (e.g. B.Tech CS)"
-                className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-              />
-              <input
-                type="text"
-                value={institutionInput}
-                onChange={(e) => setInstitutionInput(e.target.value)}
-                placeholder="College / University"
-                className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-              />
-              <input
-                type="text"
-                value={gradYearInput}
-                onChange={(e) => setGradYearInput(e.target.value)}
-                placeholder="Grad year (e.g. 2026)"
-                className="h-8 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 text-xs"
-              />
             </div>
           )}
 
@@ -743,7 +596,8 @@ function EmailDraftAttachmentCard({
 }: {
   att: Extract<ChatAttachment, { type: "email_draft" }>;
 }) {
-  const { notify, createDraftFromDiscoveredJob, settings } = useKokomi();
+  const { notify, createDraftFromDiscoveredJob } = useKokomi();
+  const gmail = useGmailConnection();
   const router = useRouter();
   const [subject, setSubject] = useState(att.subject);
   const [body, setBody] = useState(att.body);
@@ -779,7 +633,8 @@ function EmailDraftAttachmentCard({
         tailoredEmailSubject: subject,
         tailoredEmailBody: body,
         interviewPrepChecklist: [],
-      }
+      },
+      { email: att.recipientEmail, name: att.recipientName }
     );
     router.push(`/outreach?draft=${draftId}`);
   };
@@ -816,9 +671,9 @@ function EmailDraftAttachmentCard({
         {att.recipientNote}
       </p>
       <p className="text-[10.5px] text-[var(--fg-muted)]">
-        {settings.gmailConnectedPreview && settings.gmailAddress
-          ? `Gmail connected preview (${settings.gmailAddress}) — requires explicit approval in Email Outreach before sending.`
-          : "Gmail not connected yet — copy draft or review & send after configuring Email Outreach."}
+        {gmail.connected
+          ? `Gmail connected${gmail.email ? ` as ${gmail.email}` : ""} — this draft will only send after you approve it in Email Outreach.`
+          : "Connect Gmail in Settings to send this draft after reviewing it. Copying the draft is available now."}
       </p>
       <input
         type="text"

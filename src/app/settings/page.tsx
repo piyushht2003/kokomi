@@ -14,12 +14,14 @@ import { Card, PageHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { KokomiMark, KokomiWordmark } from "@/components/brand/kokomi-logo";
 import { KOKOMI_BRAND, KOKOMI_PALETTE } from "@/lib/design-tokens";
+import { useGmailConnection } from "@/components/outreach/use-gmail-connection";
 import { useKokomi } from "@/context/kokomi-context";
 import type { ThemeMode } from "@/types/kokomi";
 
 export default function SettingsPage() {
   const { settings, updateSettings, resetSampleWorkspace } = useKokomi();
   const [tab, setTab] = useState<"workspace" | "brand">("workspace");
+  const gmail = useGmailConnection();
 
   const [signature, setSignature] = useState(settings.emailSignature);
   const [followUpDays, setFollowUpDays] = useState(
@@ -132,35 +134,26 @@ export default function SettingsPage() {
                   sending.
                 </p>
               </div>
-              <Badge
-                tone={settings.gmailConnectedPreview ? "success" : "warning"}
-              >
-                {settings.gmailConnectedPreview
-                  ? "Preview connected"
-                  : "Not connected"}
+              <Badge tone={gmail.connected ? "success" : "warning"}>
+                {gmail.loading ? "Checking…" : gmail.connected ? "Connected" : "Not connected"}
               </Badge>
             </div>
 
             <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] p-3.5 text-xs leading-relaxed text-[var(--fg-secondary)]">
-              This build uses local sample workspace state without live Google
-              OAuth credentials. Toggling preview connection demonstrates the
-              approved-send workflow UI cleanly without sending real emails.
+              {gmail.connected
+                ? `Gmail is connected${gmail.email ? ` as ${gmail.email}` : ""}. KOKOMI sends only after you review the recipient and approve the draft.`
+                : "Connect the Google account that matches your KOKOMI sign-in. Gmail access is used only to send messages you explicitly approve."}
             </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                updateSettings({
-                  gmailConnectedPreview: !settings.gmailConnectedPreview,
-                })
-              }
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-strong)]"
-            >
-              <Mail className="h-3.5 w-3.5" />
-              {settings.gmailConnectedPreview
-                ? "Disable preview connection"
-                : "Enable preview Gmail state"}
-            </button>
+            {gmail.connected ? (
+              <button type="button" onClick={() => void gmail.disconnect()} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-strong)]">
+                <Mail className="h-3.5 w-3.5" />Disconnect Gmail
+              </button>
+            ) : (
+              <button type="button" disabled={gmail.loading} onClick={gmail.connect} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-strong)] disabled:opacity-50">
+                <Mail className="h-3.5 w-3.5" />Connect Gmail
+              </button>
+            )}
           </Card>
 
           {/* Outreach & Follow-up Defaults */}

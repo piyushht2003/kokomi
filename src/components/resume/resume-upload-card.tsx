@@ -48,8 +48,8 @@ export function ResumeUploadCard() {
     setErrorMessage(null);
     setWarnings([]);
 
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      setErrorMessage("Only PDF (.pdf) resume files are accepted.");
+    if (!/\.(pdf|docx)$/i.test(file.name)) {
+      setErrorMessage("Only PDF or DOCX resume files are accepted.");
       return;
     }
     if (file.size === 0) {
@@ -138,7 +138,7 @@ export function ResumeUploadCard() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,application/pdf"
+        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         onChange={onFileInputChange}
         className="sr-only"
         aria-label="Upload PDF resume"

@@ -33,29 +33,11 @@ export function computeOnboardingGaps(profile: CandidateProfile): {
     profile.projects.filter((p) => !p.confirmed).length;
 
   const missingPreferences: OnboardingPreferenceGap[] = [];
-  if (!profile.experienceConfirmed || profile.yearsExperience === null) {
-    missingPreferences.push("experienceConfirmation");
-  }
-  if (!profile.jobPreferences.confirmed || profile.jobPreferences.preferredTitles.length === 0) {
-    missingPreferences.push("preferredTitles");
-  }
-  if (
-    !profile.jobPreferences.confirmed ||
-    profile.jobPreferences.preferredLocations.length === 0
-  ) {
+  if (profile.jobPreferences.preferredLocations.length === 0) {
     missingPreferences.push("preferredLocations");
   }
-  if (!profile.jobPreferences.confirmed || profile.jobPreferences.workModes.length === 0) {
-    missingPreferences.push("workModes");
-  }
-  if (!profile.jobPreferences.confirmed || !profile.jobPreferences.experienceLevel) {
-    missingPreferences.push("experienceLevel");
-  }
-  if (
-    profile.education.length === 0 ||
-    !profile.education.some((e) => e.confirmed)
-  ) {
-    missingPreferences.push("education");
+  if (profile.jobPreferences.employmentTypes.length === 0) {
+    missingPreferences.push("employmentTypes");
   }
 
   return { unconfirmedCount, missingPreferences };

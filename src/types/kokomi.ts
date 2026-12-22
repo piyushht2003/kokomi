@@ -479,19 +479,19 @@ export interface OutreachDraft {
   id: string;
   jobId: string;
   recruiterId: string;
+  recipientEmail: string;
+  recipientName: string;
   subject: string;
   body: string;
   tone: EmailTone;
   approved: boolean;
-  status: "draft" | "sent_preview";
+  status: "draft" | "sent";
   updatedAt: string;
   sentAt?: string;
 }
 
 export interface WorkspaceSettings {
   theme: ThemeMode;
-  gmailConnectedPreview: boolean;
-  gmailAddress: string;
   defaultFollowUpDays: number;
   emailSignature: string;
   showAiSuggestions: boolean;
@@ -524,12 +524,8 @@ export interface RecruiterLookupResult {
 }
 
 export type OnboardingPreferenceGap =
-  | "experienceConfirmation"
-  | "preferredTitles"
   | "preferredLocations"
-  | "workModes"
-  | "experienceLevel"
-  | "education";
+  | "employmentTypes";
 
 export type LinkedInVacancyClassification =
   | "Verified"
@@ -743,6 +739,8 @@ export type ChatAttachment =
       jobId: string;
       title: string;
       company: string;
+      recipientEmail?: string;
+      recipientName?: string;
       subject: string;
       body: string;
       recipientNote: string;

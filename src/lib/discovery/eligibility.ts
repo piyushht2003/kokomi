@@ -340,6 +340,9 @@ export function scoreCandidateRelevance(
   const headlineAndTargets = [
     ...preferredTitles,
     profile.personalConfirmed ? profile.headline : "",
+    ...profile.experience
+      .filter((item) => item.confirmed)
+      .map((item) => item.jobTitle),
   ]
     .filter(Boolean)
     .map((t) => t.toLowerCase());

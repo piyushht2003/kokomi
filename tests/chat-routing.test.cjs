@@ -15,7 +15,7 @@ const calls = [];
 const job = { id: 'job-1', title: 'Frontend Developer', company: 'Example',
   experienceRequirements: '2 years', requiredSkills: [], matchedSkills: [], missingSkills: [], relevanceScore: 60, location: 'Bengaluru',
   eligibility: { verdict: 'Potentially eligible', reasons: ['Experience needs confirmation'] } };
-const profile = { experienceConfirmed: true, yearsExperience: 1 };
+const profile = { experienceConfirmed: true, yearsExperience: 1, jobPreferences: { employmentTypes: [] } };
 const lookup = { jobId: job.id, company: job.company, roleTitle: job.title, summaryNote: 'Public results', checkedSources: [], findings: [
   { name: 'Alex', role: 'Recruiter', email: '', confidence: 'medium', sourceLabel: 'Public page' },
   { name: 'Sam', role: 'Talent partner', email: '', confidence: 'medium', sourceLabel: 'Public page' },
@@ -32,6 +32,7 @@ const mocks = {
   '@/lib/current-user': { getCurrentUserId: async () => 'test-user' },
   '@/lib/db': { prisma: { discoveredJob: { findMany: async () => [] } } },
   '@/lib/discovery/query-service': { getDiscoveryWorkspaceData: async () => { calls.push('workspace'); return { opportunities: [job], exclusionSummary: { totalDiscovered: 1 } }; }, hydrateOpportunity: (r) => r },
+  '@/lib/discovery/sync-engine': { runMultiSourceDiscoverySync: async () => { calls.push('sync'); return { retrievedCount: 0, sourceResults: [] }; } },
   '@/lib/discovery/recruiter-lookup': { lookupPublicRecruiterContacts: async () => { calls.push('recruiter'); return lookup; } },
   '@/lib/linkedin/email-generator': { generateLinkedInRecruiterEmail: ({ recruiterOverride }) => ({ recipientName: recruiterOverride?.name || 'Hiring team', recipientEmail: '', recipientConfidence: 'Unavailable', recipientSource: '', subject: 'Subject', body: 'Body' }) },
   '@/lib/linkedin/intelligence-pipeline': { getSavedLinkedInDossierByJobId: async (id) => id === job.id ? dossier : null,

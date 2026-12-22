@@ -59,7 +59,7 @@ export function JobDetailsClient() {
 
   const handleGenerateEmail = () => {
     const draftId = createOrOpenDraft(job.id, recruiter?.id);
-    router.push(`/outreach?draft=${draftId}`);
+    if (draftId) router.push(`/outreach?draft=${draftId}`);
   };
 
   return (

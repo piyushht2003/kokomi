@@ -314,11 +314,12 @@ export function evaluateOpportunityQualification(
   const hasConfirmedRoleSignal =
     confirmedSkills.length > 0 ||
     confirmedTitles.length > 0 ||
-    (profile.personalConfirmed && Boolean(profile.headline.trim()));
+    (profile.personalConfirmed && Boolean(profile.headline.trim())) ||
+    profile.experience.some((item) => item.confirmed && Boolean(item.jobTitle.trim()));
 
-  if (!profile.experienceConfirmed || !hasConfirmedRoleSignal) {
+  if (!hasConfirmedRoleSignal) {
     exclusionReasons.push(
-      "Confirm your experience, technical skills, and target roles in Resume & Profile to enable strict personalized matching."
+      "Confirm skills, a professional headline, or a role from your resume in Resume & Profile to enable personalized matching."
     );
   }
 

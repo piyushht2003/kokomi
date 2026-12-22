@@ -216,7 +216,7 @@ export default function RecruiterContactsPage() {
                                   matchedJob.id,
                                   rec.id
                                 );
-                                router.push(`/outreach?draft=${draftId}`);
+                                if (draftId) router.push(`/outreach?draft=${draftId}`);
                               }}
                               className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)]"
                             >
@@ -298,7 +298,7 @@ export default function RecruiterContactsPage() {
                             matchedJob.id,
                             rec.id
                           );
-                          router.push(`/outreach?draft=${draftId}`);
+                          if (draftId) router.push(`/outreach?draft=${draftId}`);
                         }}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fg-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-primary)]"
                       >

@@ -6,6 +6,7 @@ import { generateConversation } from "@/lib/ai/conversation-service";
 import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/current-user";
 import { getDiscoveryWorkspaceData, hydrateOpportunity } from "@/lib/discovery/query-service";
+import { runMultiSourceDiscoverySync } from "@/lib/discovery/sync-engine";
 import { lookupPublicRecruiterContacts } from "@/lib/discovery/recruiter-lookup";
 import { generateLinkedInRecruiterEmail } from "@/lib/linkedin/email-generator";
 import {
@@ -87,31 +88,13 @@ function formatGapQuestions(
       `Confirm your ${unconfirmedCount} newly extracted resume item(s) below (and rate your skill proficiencies honestly).`
     );
   }
-  if (gaps.includes("experienceConfirmation")) {
-    qs.push(
-      "Your **years of professional experience** and whether you are applying as a **fresher**."
-    );
-  }
-  if (gaps.includes("preferredTitles")) {
-    qs.push(
-      "Your **target job roles/fields** (e.g., Frontend Developer, Software Engineer, Full Stack Developer)."
-    );
-  }
   if (gaps.includes("preferredLocations")) {
     qs.push(
       "Your **preferred Indian cities** (e.g., Bengaluru, Pune, Hyderabad, Noida)."
     );
   }
-  if (gaps.includes("workModes")) {
-    qs.push("Your **work mode preference** (Remote / Hybrid / On-site).");
-  }
-  if (gaps.includes("experienceLevel")) {
-    qs.push("Your **experience level** (Entry, Mid, Senior).");
-  }
-  if (gaps.includes("education")) {
-    qs.push(
-      "Your **education & graduation year** (required to verify fresher/batch eligibility)."
-    );
+  if (gaps.includes("employmentTypes")) {
+    qs.push("Your **job type** (for example, full-time, internship, or contract).");
   }
   return qs;
 }
@@ -388,7 +371,16 @@ async function orchestrateChatTurn(
 
   // Helper to run strict qualified discovery with optional natural-language refinements
   const runQualifiedSearch = async (filterText: string, existingWorkspace?: Awaited<ReturnType<typeof getDiscoveryWorkspaceData>>) => {
-    const workspace = existingWorkspace ?? await getDiscoveryWorkspaceData();
+    let workspace = existingWorkspace ?? await getDiscoveryWorkspaceData();
+    let syncReport: Awaited<ReturnType<typeof runMultiSourceDiscoverySync>> | null = null;
+    if (workspace.exclusionSummary.totalDiscovered === 0) {
+      try {
+        syncReport = await runMultiSourceDiscoverySync({ force: false });
+        workspace = await getDiscoveryWorkspaceData();
+      } catch {
+        // Return the honest empty-source state below; never claim a successful sync.
+      }
+    }
     const qLower = filterText.toLowerCase();
     let results = [...workspace.opportunities];
     const appliedFilters: string[] = [];
@@ -458,7 +450,17 @@ async function orchestrateChatTurn(
       appliedFilters.push(`Focus: ${topicKeywords.join(", ")}`);
     }
 
-    return { workspace, results, appliedFilters };
+    const preferredEmploymentTypes = profile.jobPreferences.employmentTypes;
+    if (preferredEmploymentTypes.length > 0) {
+      results = results.filter((job) =>
+        preferredEmploymentTypes.some((type) =>
+          job.employmentType.toLowerCase().includes(type.toLowerCase())
+        )
+      );
+      appliedFilters.push(`Job type: ${preferredEmploymentTypes.join(", ")}`);
+    }
+
+    return { workspace, results, appliedFilters, syncReport };
   };
 
   // --------------------------------------------------------------------------
@@ -472,11 +474,13 @@ async function orchestrateChatTurn(
     const hasAll = questions.length === 0;
 
     if (hasAll) {
-      const { workspace, results } = await runQualifiedSearch("");
+      const { workspace, results, syncReport } = await runQualifiedSearch("");
       const top = results.slice(0, 6);
       const reply = top.length
         ? `I parsed **${req.fileName || "your resume"}** and confirmed your profile is already complete (no repeated questions needed). Here are **${top.length}** verified qualifying opportunities matching your profile in India:`
-        : `I parsed **${req.fileName || "your resume"}**. Your profile is already confirmed! Right now, **0 of ${workspace.exclusionSummary.totalDiscovered}** discovered roles passed all strict India, verification, and skill checks. You can paste a specific job link below or broaden preferred cities cleanly.`;
+        : workspace.exclusionSummary.totalDiscovered === 0
+          ? `I parsed **${req.fileName || "your resume"}** and used the confirmed profile to check available job sources. No listings are in the discovery store yet${syncReport ? ` (${syncReport.retrievedCount} returned by the latest sync)` : ""}. Try Refresh in Job Intelligence, then I can match the available roles against your profile.`
+          : `I parsed **${req.fileName || "your resume"}**. Your profile is already confirmed! **0 of ${workspace.exclusionSummary.totalDiscovered}** discovered roles passed the current location, verification, and eligibility checks. You can paste a specific job link below or adjust your location and job-type preferences.`;
 
       return {
         replyText: reply,
@@ -561,12 +565,14 @@ async function orchestrateChatTurn(
       };
     }
 
-    const { workspace, results } = await runQualifiedSearch("");
+    const { workspace, results, syncReport } = await runQualifiedSearch("");
     const top = results.slice(0, 6);
     return {
       replyText: top.length
         ? `Your profile and Indian job-search preferences are confirmed. Found **${top.length}** verified qualifying opportunities (strictly filtered from ${workspace.exclusionSummary.totalDiscovered} scanned listings):`
-        : `Your profile and preferences are confirmed. **0 of ${workspace.exclusionSummary.totalDiscovered}** scanned listings met every strict India, verification, and eligibility rule — paste any job link anytime to evaluate it directly.`,
+        : workspace.exclusionSummary.totalDiscovered === 0
+          ? `Your profile and preferences are confirmed. I checked the available job sources, but no listings are in the discovery store yet${syncReport ? ` (${syncReport.retrievedCount} returned by the latest sync)` : ""}. Try Refresh in Job Intelligence and I’ll match the results against your resume.`
+          : `Your profile and preferences are confirmed. **0 of ${workspace.exclusionSummary.totalDiscovered}** scanned listings passed the current location, verification, and eligibility checks. You can adjust your location or job type, or paste a job link to assess it directly.`,
       attachments:
         top.length > 0
           ? [{ type: "jobs", title: "Qualified Matches", jobs: top }]
@@ -910,6 +916,8 @@ async function orchestrateChatTurn(
             jobId: activeDossier.jobId,
             title: activeDossier.overview.title,
             company: activeDossier.overview.company,
+            recipientEmail: generated.recipientEmail,
+            recipientName: generated.recipientName,
             subject: generated.subject,
             body: generated.body,
             recipientNote: generated.recipientSource,
@@ -1053,6 +1061,8 @@ async function orchestrateChatTurn(
           jobId: target.id,
           title: target.title,
           company: target.company,
+          recipientEmail: recipient?.email || "",
+          recipientName: recipient?.name || "",
           subject: prep.tailoredEmailSubject,
           body,
           recipientNote,
@@ -1246,7 +1256,7 @@ async function orchestrateChatTurn(
   // --------------------------------------------------------------------------
   // 5. NATURAL CONVERSATIONAL DISCOVERY / FILTERING (DEFAULT)
   // --------------------------------------------------------------------------
-  if (gaps.missingPreferences.length > 0 && !profile.experienceConfirmed) {
+  if (gaps.missingPreferences.length > 0) {
     const qs = formatGapQuestions(
       gaps.missingPreferences,
       gaps.unconfirmedCount
@@ -1271,11 +1281,25 @@ async function orchestrateChatTurn(
     };
   }
 
-  const { workspace: ws, results, appliedFilters } = await runQualifiedSearch(text, workspace);
+  const { workspace: ws, results, appliedFilters, syncReport } = await runQualifiedSearch(text, workspace);
   const top = results.slice(0, 6);
 
   if (top.length === 0) {
     const bd = ws.exclusionSummary.reasonsBreakdown;
+    if (ws.exclusionSummary.totalDiscovered === 0) {
+      const retrieved = syncReport?.retrievedCount ?? 0;
+      const sourceSummary = syncReport?.sourceResults
+        .filter((source) => source.accessStatus !== "retrieved" || source.retrieved === 0)
+        .slice(0, 3)
+        .map((source) => `${source.displayName}: ${source.statusMessage}`)
+        .join("; ");
+      return {
+        replyText: `I used your confirmed resume profile and checked the available job sources, but there are no listings in the discovery store yet${syncReport ? ` (${retrieved} returned by the latest sync)` : ""}. ${sourceSummary || "Try Refresh in Job Intelligence, then I can match the listings against your skills, experience, and preferences."}`,
+        attachments: [],
+        nextContext: context,
+        suggestedTitle: isFirstMessage ? text.slice(0, 48) : undefined,
+      };
+    }
     const msg = `No scanned opportunities matched all filters${
       appliedFilters.length ? ` (${appliedFilters.join(" · ")})` : ""
     }.\n\nStrict backend policy checked **${ws.exclusionSummary.totalDiscovered}** real listings (${bd.outsideIndiaOrRemoteRestricted} outside India/remote-restricted, ${bd.unverifiedSource} unverified, ${bd.suspiciousFlagged} suspicious, ${bd.eligibilityMismatch} experience/eligibility mismatch). Try relaxing a city/internship filter or paste any job link directly.`;

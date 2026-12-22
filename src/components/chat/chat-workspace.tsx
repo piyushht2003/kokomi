@@ -162,6 +162,7 @@ export function ChatWorkspace() {
   const [pasteBarOpen, setPasteBarOpen] = useState(false);
   const [pasteUrlInput, setPasteUrlInput] = useState("");
   const [pasteUrlError, setPasteUrlError] = useState<string | null>(null);
+  const [capturedJob, setCapturedJob] = useState<{ url: string; title: string; company: string; description: string } | null>(null);
 
   const [uploadState, setUploadState] = useState<{
     active: boolean;
@@ -181,6 +182,24 @@ export function ChatWorkspace() {
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeConversation?.messages.length, streamingReply]);
+
+  useEffect(() => {
+    const onCaptured = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== window.location.origin || event.data?.source !== "kokomi-job-capture-extension") return;
+      const data = event.data.payload as Partial<{ url: string; title: string; company: string; description: string }> | undefined;
+      if (!data || typeof data !== "object") return;
+      if (typeof data.url !== "string" || typeof data.description !== "string" || !validateLinkedInJobUrlSync(data.url).valid) return;
+      const title = typeof data.title === "string" ? data.title.slice(0, 240) : "";
+      const company = typeof data.company === "string" ? data.company.slice(0, 240) : "";
+      setCapturedJob({ url: data.url, title, company, description: data.description.slice(0, 20_000) });
+      setPasteUrlInput(data.url);
+      setPasteBarOpen(true);
+      setComposerText(`Review this LinkedIn posting: ${title || "Job posting"}${company ? ` at ${company}` : ""}. Check the extracted details below and send to KOKOMI.`);
+      notify("LinkedIn job details received. Send the message to analyze them.", "success");
+    };
+    window.addEventListener("message", onCaptured);
+    return () => window.removeEventListener("message", onCaptured);
+  }, [notify]);
 
   const sendTurn = useCallback(
     async (payload: {
@@ -342,6 +361,12 @@ export function ChatWorkspace() {
     const msg = composerText.trim();
     if (!msg || sending) return;
     setComposerText("");
+    if (capturedJob) {
+      const job = capturedJob;
+      setCapturedJob(null);
+      await sendTurn({ message: msg, action: "paste_url", url: job.url, jobTitle: job.title, company: job.company, manualDescription: job.description });
+      return;
+    }
     await sendTurn({ message: msg });
   };
 
@@ -373,8 +398,8 @@ export function ChatWorkspace() {
     e.target.value = "";
     if (!file) return;
 
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      notify("Only PDF (.pdf) resumes are supported.", "warning");
+    if (!/\.(pdf|docx)$/i.test(file.name)) {
+      notify("Only PDF or DOCX resume files are supported.", "warning");
       return;
     }
 
@@ -515,7 +540,7 @@ export function ChatWorkspace() {
                     ) : (
                       <div className="inline-flex items-center gap-2 text-xs text-[var(--fg-secondary)]">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Analyzing verified sources and profile fit...
+                        KOKOMI is thinking…
                       </div>
                     )}
                   </div>
@@ -619,7 +644,7 @@ export function ChatWorkspace() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,application/pdf"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             onChange={(e) => void handleResumeFilePicked(e)}
             className="hidden"
           />
