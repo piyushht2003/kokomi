@@ -324,7 +324,7 @@ function DiscoverWorkspace() {
           </>
         }
         title="Discover Jobs"
-        subtitle="Split-screen discovery workspace: browse verified opportunities on the left, inspect fit, recruiter evidence, and application prep on the right."
+        subtitle="Browse verified opportunities, check how each role fits, review recruiter evidence, and prepare your next step."
         actions={
           <>
             <button
