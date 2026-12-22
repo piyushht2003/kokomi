@@ -112,7 +112,6 @@
 }
 
 .sk-nav-signin:hover { color: var(--sk-accent); }
-.sk-nav-cta-mobile-label { display: none; }
 
 .sk-theme-btn {
   display: inline-flex;
@@ -1015,8 +1014,10 @@
 }
 
 @media (max-width: 360px) {
-  .sk-nav-cta-label { display: none; }
-  .sk-nav-cta-mobile-label { display: inline; }
+  .sk-nav { gap: 6px; }
+  .sk-nav-actions { gap: 4px; }
+  .sk-nav-signin { padding-inline: 0; font-size: 11px; }
+  .sk-nav-cta { padding-inline: 8px; font-size: 10.5px; gap: 3px; }
   .sk-nav-cta svg { display: none; }
 }
 

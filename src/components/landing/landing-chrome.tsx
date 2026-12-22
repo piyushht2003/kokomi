@@ -61,7 +61,6 @@ export function SakuraLandingNav({ isAuthenticated }: { isAuthenticated: boolean
           {isAuthenticated !== null && (
             <Link href={isAuthenticated ? "/assistant" : "/signup"} className="sk-pill-btn sk-nav-cta">
               <span className="sk-nav-cta-label">{isAuthenticated ? "Open KOKOMI" : "Create account"}</span>
-              <span className="sk-nav-cta-mobile-label">{isAuthenticated ? "Open" : "Sign up"}</span>
               <ArrowRight size={14} />
             </Link>
           )}
