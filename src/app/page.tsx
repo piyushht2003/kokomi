@@ -106,7 +106,7 @@ export default function LandingPage() {
               </p>
 
               <div className="sk-hero-actions">
-                <Link href="/assistant" className="sk-pill-btn">
+                <Link href="/login?callbackUrl=%2Fassistant" className="sk-pill-btn">
                   <span>Try KOKOMI</span>
                   <ArrowRight size={15} />
                 </Link>
@@ -198,7 +198,7 @@ export default function LandingPage() {
               <h2>Have a role in mind?</h2>
               <p>Paste the job link and see what KOKOMI can find.</p>
             </div>
-            <Link href="/assistant" className="sk-pill-light">
+            <Link href="/login?callbackUrl=%2Fassistant" className="sk-pill-light">
               <span>Open KOKOMI</span>
               <ArrowRight size={15} />
             </Link>

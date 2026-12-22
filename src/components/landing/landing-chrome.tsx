@@ -48,7 +48,6 @@ export function SakuraLandingNav({ isAuthenticated }: { isAuthenticated: boolean
         </nav>
 
         <div className="sk-nav-actions">
-          {isAuthenticated !== null && !isAuthenticated && <Link href="/login" className="sk-nav-signin">Sign in</Link>}
           <button
             type="button"
             onClick={toggleTheme}
@@ -60,7 +59,7 @@ export function SakuraLandingNav({ isAuthenticated }: { isAuthenticated: boolean
           </button>
           {isAuthenticated !== null && (
             <Link href={isAuthenticated ? "/assistant" : "/signup"} className="sk-pill-btn sk-nav-cta">
-              <span className="sk-nav-cta-label">{isAuthenticated ? "Open KOKOMI" : "Create account"}</span>
+              <span className="sk-nav-cta-label">{isAuthenticated ? "Open KOKOMI" : "Get started"}</span>
               <ArrowRight size={14} />
             </Link>
           )}

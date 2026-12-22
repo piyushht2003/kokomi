@@ -103,16 +103,6 @@
   flex-shrink: 0;
 }
 
-.sk-nav-signin {
-  padding: 7px 4px;
-  color: var(--sk-ink-soft);
-  font-size: 13px;
-  font-weight: 600;
-  transition: color 180ms ease;
-}
-
-.sk-nav-signin:hover { color: var(--sk-accent); }
-
 .sk-theme-btn {
   display: inline-flex;
   align-items: center;
@@ -974,7 +964,6 @@
     width: auto;
   }
   .sk-nav-actions { gap: 7px; }
-  .sk-nav-signin { font-size: 12px; }
   .sk-nav-cta { padding-inline: 11px; }
   .sk-feature-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1016,7 +1005,6 @@
 @media (max-width: 360px) {
   .sk-nav { gap: 6px; }
   .sk-nav-actions { gap: 4px; }
-  .sk-nav-signin { padding-inline: 0; font-size: 11px; }
   .sk-nav-cta { padding-inline: 8px; font-size: 10.5px; gap: 3px; }
   .sk-nav-cta svg { display: none; }
 }
