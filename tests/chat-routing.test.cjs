@@ -227,3 +227,24 @@ test('contact follow-ups use only the selected person and company inbox in this 
   assert.equal(blocked.attachments.length, 0);
   assert.match(blocked.replyText, /failed verification/);
 });
+
+test('labeled job details override stale partial metadata on a restricted listing', async () => {
+  const pipeline = mocks['@/lib/linkedin/intelligence-pipeline'];
+  const original = pipeline.runLinkedInIntelligencePipeline;
+  let input;
+  pipeline.runLinkedInIntelligencePipeline = async data => {
+    input = data;
+    return { status: 'needs_manual_input', submittedUrl: data.url, canonicalUrl: data.url, accessNote: 'Restricted' };
+  };
+  try {
+    const url = 'https://www.linkedin.com/jobs/view/1234567890/';
+    const message = 'Job title: Frontend Developer\nCompany: Acme\nLocation: Pune, India\nJob description: Build and maintain interfaces with React.';
+    await handleChatTurn({ message }, { ...empty(), pendingManualUrl: { url, title: 'LinkedIn', company: 'Unknown' } }, false);
+    assert.equal(input.titleHint, 'Frontend Developer');
+    assert.equal(input.companyHint, 'Acme');
+    assert.equal(input.locationHint, 'Pune, India');
+    assert.equal(input.manualDescription, message);
+    await handleChatTurn({ message: 'Review', url, manualDescription: message, company: 'Corrected company' }, empty(), false);
+    assert.equal(input.companyHint, 'Corrected company');
+  } finally { pipeline.runLinkedInIntelligencePipeline = original; }
+});

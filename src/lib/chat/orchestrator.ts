@@ -338,6 +338,24 @@ export async function handleChatTurn(
   }
 }
 
+// Parse only explicit metadata lines. Never infer a company from a URL slug.
+function jobDescriptionFields(description: string) {
+  const lines = description.split(/\r?\n/).slice(0, 30).map(line =>
+    line.replace(/\*\*/g, "").replace(/^\s*[-•#]+\s*/, "").trim()
+  );
+  function field(label: RegExp) {
+    for (const line of lines) {
+      const value = label.exec(line)?.[1]?.trim();
+      if (value && value.length <= 120 && !/https?:\/\//i.test(value)) return value;
+    }
+  }
+  return {
+    title: field(/^(?:job title|role|position|title)\s*[:：–—-]\s*(.+)$/i),
+    company: field(/^(?:company(?: name)?|employer|organi[sz]ation)\s*[:：–—-]\s*(.+)$/i),
+    location: field(/^(?:job location|location|city)\s*[:：–—-]\s*(.+)$/i),
+  };
+}
+
 async function orchestrateChatTurn(
   req: ChatTurnRequest,
   context: ChatConversationContext,
@@ -354,7 +372,7 @@ async function orchestrateChatTurn(
   const plainTurn = !req.action || req.action === "message";
   const hasAttachment = Boolean(req.manualDescription?.trim() || (req.screenshotBase64 && req.screenshotMimeType));
   const isPastedDescription = Boolean(pending && plainTurn && !req.url && !hasAttachment &&
-    text.length >= 100 && /\b(responsibilities|qualifications|requirements|job description|about the job|years? of experience|what you.ll do|required skills)\b/i.test(text));
+    text.length >= 100 && /\b(job title|company name|responsibilities|qualifications|requirements|job description|about the job|years? of experience|what you.ll do|required skills)\b/i.test(text));
   const inlineLink = plainTurn && !hasAttachment && !isPastedDescription
     ? text.match(/(?:^|[\s(<])((?:https?:\/\/)?(?:(?:[a-z]{2,3}\.)?linkedin\.com\/(?:comm\/)?jobs\/|(?:www\.)?lnkd\.in\/)[^\s<>)]*)/i)?.[1]?.replace(/[.,;!\]]+$/, "")
     : undefined;
@@ -618,14 +636,15 @@ async function orchestrateChatTurn(
       };
     }
 
+    const fields = jobDescriptionFields(manualDesc);
     const outcome = await runLinkedInIntelligencePipeline({
       url: targetUrl,
       manualDescription: manualDesc || undefined,
       screenshotBase64: req.screenshotBase64,
       screenshotMimeType: req.screenshotMimeType,
-      titleHint: req.jobTitle || (resumePending ? pending?.title : undefined),
-      companyHint: req.company || (resumePending ? pending?.company : undefined),
-      locationHint: req.locationHint,
+      titleHint: req.jobTitle || fields.title || (resumePending ? pending?.title : undefined),
+      companyHint: req.company || fields.company || (resumePending ? pending?.company : undefined),
+      locationHint: req.locationHint || fields.location,
       posterNameHint: req.posterName,
       posterRoleHint: req.posterRole,
       posterLinkedinUrlHint: req.posterLinkedinUrl,
