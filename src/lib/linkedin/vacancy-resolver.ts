@@ -14,6 +14,7 @@ interface ResolverDependencies {
   readPage: (url: string) => Promise<string>;
 }
 const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const city = (value: string) => normalize(value).replace(/\bbangalore\b/g, 'bengaluru').replace(/\bgurgaon\b/g, 'gurugram');
 const atsHosts = ['greenhouse.io', 'lever.co', 'ashbyhq.com', 'myworkdayjobs.com', 'smartrecruiters.com', 'icims.com'];
 const hostIs = (host: string, domain: string) => host === domain || host.endsWith('.' + domain);
 
@@ -44,6 +45,10 @@ function linkedInId(link: string): string | null {
 }
 function indexedIdentity(result: SearchResult): { title: string; company: string; location: string } | null {
   const clean = result.title.replace(/\s*\|\s*LinkedIn\s*$/i, '').trim();
+  // LinkedIn commonly indexes "Acme hiring Developer in Pune, India".
+  const hiring = clean.match(/^(.+?)\s+is hiring\s+(.+?)\s+in\s+([^,]+)(?:,.*)?$/i)
+    ?? clean.match(/^(.+?)\s+hiring\s+(.+?)\s+in\s+([^,]+)(?:,.*)?$/i);
+  if (hiring) return { company: hiring[1].trim(), title: hiring[2].trim(), location: hiring[3].trim() };
   const parts = clean.split(/\s+at\s+|\s+[-–—|]\s+/i);
   if (parts.length !== 2 || parts.some((p) => p.length < 2)) return null;
   const location = (result.title + ' ' + result.snippet).match(/\b(Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Chennai|Noida|Gurugram|Gurgaon|Delhi|Kolkata|London|New York|Singapore|Toronto|Seattle|San Francisco|Remote)\b/i)?.[0] || '';
@@ -59,6 +64,7 @@ export function parsePublicVacancies(html: string, sourceUrl: string): Array<Pub
       const records = Array.isArray(root) ? root : (root && typeof root === 'object' && '@graph' in root && Array.isArray(root['@graph']) ? root['@graph'] : [root]);
       for (const item of records) {
         if (!item || typeof item !== 'object' || item['@type'] !== 'JobPosting') continue;
+        if (typeof item.validThrough === 'string' && Date.parse(item.validThrough) < Date.now()) continue;
         const org = item.hiringOrganization;
         const title = typeof item.title === 'string' ? stripHtmlToText(item.title) : '';
         const company = typeof org?.name === 'string' ? org.name.trim() : '';
@@ -66,7 +72,7 @@ export function parsePublicVacancies(html: string, sourceUrl: string): Array<Pub
         const loc = Array.isArray(item.jobLocation) ? item.jobLocation[0] : item.jobLocation;
         const address = loc?.address;
         const location = (address ? [address.addressLocality, address.addressRegion, typeof address.addressCountry === 'string' ? address.addressCountry : address.addressCountry?.name].filter(Boolean).join(', ') : '') || (item.jobLocationType === 'TELECOMMUTE' ? 'Remote' : '');
-        const references = [item.url, item.sameAs, item.subjectOf, org?.sameAs].filter((v): v is string => typeof v === 'string');
+        const references = [item.url, item.sameAs, item.subjectOf].filter((v): v is string => typeof v === 'string');
         const linkedId = references.map(linkedInId).find(Boolean) || null;
         if (title && company && description.length >= 100) results.push({ title, company, description, location, employmentType: typeof item.employmentType === 'string' ? item.employmentType : '', sourceUrl, linkedId });
       }
@@ -79,30 +85,38 @@ export function parsePublicVacancies(html: string, sourceUrl: string): Array<Pub
 export async function resolvePublicVacancy(
   linkedinJobId: string, deps: ResolverDependencies = { search: searchPublicIndex, readPage: readPublicPage }
 ): Promise<PublicVacancy | null> {
-  const initial = await deps.search('"linkedin.com/jobs/view/' + linkedinJobId + '"').catch(() => []);
+  let initial = await deps.search('"linkedin.com/jobs/view/' + linkedinJobId + '"').catch(() => []);
+  // Slug URLs contain the ID at the end, not immediately after /view/.
+  if (!initial.some((r) => linkedInId(r.link) === linkedinJobId)) {
+    const indexed = await deps.search('site:linkedin.com/jobs/view/ "' + linkedinJobId + '"').catch(() => []);
+    initial = [...initial, ...indexed];
+  }
   const anchor = initial.find((r) => linkedInId(r.link) === linkedinJobId);
   const identity = anchor ? indexedIdentity(anchor) : null;
   const companyDomains = identity ? KNOWN_OFFICIAL_EMPLOYER_DOMAINS
     .filter((entry) => entry.companyCue.test(identity.company)).flatMap((entry) => entry.allowedDomains) : [];
   const extra = identity ? await deps.search('"' + identity.company + '" "' + identity.title + '" careers job').catch(() => []) : [];
-  const candidates = [...initial, ...extra].filter((r) => {
+  const candidates = [...extra, ...initial].filter((r) => {
     try {
       const url = new URL(r.link);
       return url.protocol === 'https:' && [...atsHosts, ...companyDomains].some((host) => hostIs(url.hostname, host));
     } catch { return false; }
   });
   const matches: PublicVacancy[] = [];
-  for (const url of [...new Set(candidates.map((r) => r.link))].slice(0, 6)) {
+  const urls = [...new Set(candidates.map((r) => r.link))].slice(0, 6);
+  // Keep a slow board from serially blocking all other candidates.
+  await Promise.all(urls.map(async (url) => {
     try {
       for (const record of parsePublicVacancies(await deps.readPage(url), url)) {
+        if (record.linkedId && record.linkedId !== linkedinJobId) continue;
         const exactId = record.linkedId === linkedinJobId;
-        const location = identity?.location && (' ' + normalize(record.location) + ' ').includes(' ' + normalize(identity.location) + ' ');
+        const location = identity?.location && (' ' + city(record.location) + ' ').includes(' ' + city(identity.location) + ' ');
         const corroborated = identity && normalize(record.title) === normalize(identity.title)
           && normalize(record.company) === normalize(identity.company) && Boolean(location);
         if (exactId || corroborated) matches.push(record);
       }
     } catch { /* Try the remaining public listings. */ }
-  }
+  }));
   const unique = new Map(matches.map((m) => [m.sourceUrl + '|' + normalize(m.title) + '|' + normalize(m.location), m]));
   if (unique.size !== 1) return null;
   const match = [...unique.values()][0];
