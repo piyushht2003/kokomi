@@ -77,3 +77,26 @@ test('draft selects the requested recruiter or company inbox', () => {
   const draft = generateLinkedInRecruiterEmail({ report, profile });
   assert.equal(draft.recipientEmail, 'jobs@acme.test');
 });
+
+test('confirmed employer publication supersedes a pasted address', async () => {
+  const params = input();
+  params.extracted.extractionStatus = 'manual_input_used';
+  params.extracted.description = 'jobs@acme.test';
+  pageHandler = async url => response(url.endsWith('/careers') ? 'jobs@acme.test' : '');
+  const result = await discoverAndValidateRecruiterEmails(params);
+  assert.equal(result.emails[0].sourceUrl, 'https://acme.test/careers');
+  assert.equal(result.emails[0].confidenceLabel, 'Verified public source');
+});
+
+test('draft omits unconfirmed addresses and ranks confirmed projects by relevant skills', () => {
+  const report = { overview: { title: 'Developer', company: 'Acme' }, recruiters: [{ name: 'Alex Smith' }],
+    compatibility: { matchedSkills: ['React', 'Rust'] }, emails: [
+      { email: 'alex@acme.test', recruiterName: 'Alex Smith', confidenceLabel: 'Unconfirmed' }
+    ] };
+  const profile = { fullName: 'Candidate', skills: [{name:'React', confirmed:true}], experience: [], education: [],
+    projects: [{ name: 'Other', confirmed:true, technologies: ['Java'] }, { name:'Showcase', confirmed:true, technologies:['React'] }] };
+  const draft = generateLinkedInRecruiterEmail({ report, profile, tone: 'professional' });
+  assert.equal(draft.recipientEmail, '');
+  assert.match(draft.body, /Showcase/);
+  assert.doesNotMatch(draft.body, /Rust|attached|Other/);
+});

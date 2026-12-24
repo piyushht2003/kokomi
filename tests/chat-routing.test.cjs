@@ -186,3 +186,44 @@ test('general conversation forwards recent history to the configured provider', 
     if (savedKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = savedKey;
   }
 });
+
+test('pasted links and JD replies use the same workflow, without stale hints or recipients', async () => {
+  const pipeline = mocks['@/lib/linkedin/intelligence-pipeline'];
+  const original = pipeline.runLinkedInIntelligencePipeline;
+  const seen = [];
+  pipeline.runLinkedInIntelligencePipeline = async input => {
+    seen.push(input);
+    return { status: 'needs_manual_input', submittedUrl: input.url, canonicalUrl: input.url, accessNote: 'Restricted', partialTitle: 'Developer' };
+  };
+  try {
+    const url = 'https://www.linkedin.com/jobs/view/1234567890/';
+    const turn = await handleChatTurn({ message: url }, { ...focused(), lastDraftedEmail: {} }, false);
+    assert.equal(turn.attachments[0].type, 'linkedin_manual_prompt');
+    assert.equal(turn.nextContext.focusedJobId, null);
+    assert.equal(turn.nextContext.lastDraftedEmail, null);
+    const jd = 'About the job: Developer. Requirements: React and testing. Contact our recruiter and apply at https://careers.acme.test/opening';
+    await handleChatTurn({ message: jd }, turn.nextContext, false);
+    assert.equal(seen[1].manualDescription, jd);
+    assert.equal(seen[1].url, url);
+    assert.equal(seen[1].titleHint, 'Developer');
+    await handleChatTurn({ message: 'Find the recruiter for linkedin.com/jobs/view/2222222.' }, turn.nextContext, false);
+    assert.equal(seen[2].url, 'https://linkedin.com/jobs/view/2222222');
+    assert.equal(seen[2].titleHint, undefined);
+  } finally { pipeline.runLinkedInIntelligencePipeline = original; }
+});
+
+test('contact follow-ups use only the selected person and company inbox in this chat', async () => {
+  const report = { ...dossier, emails: [
+    { email: 'alex@acme.test', recruiterName: 'Alex', confidenceLabel: 'Verified public source' },
+    { email: 'jobs@acme.test', isGenericInbox: true, sourceUrl: 'https://acme.test/jobs', confidenceLabel: 'Verified public source', mailboxVerificationNote: 'Published' }
+  ] };
+  const reports = new Map([[job.id, report]]);
+  const result = await handleChatTurn({ message: 'their email?', reports }, { ...focused(), lastRecruiterIndex: 1 }, false);
+  assert.doesNotMatch(result.replyText, /alex@/);
+  assert.match(result.replyText, /Sam/);
+  assert.match(result.replyText, /Company inbox.*jobs@acme.test.*acme.test\/jobs/);
+  report.companyIntelligence = { vacancyClassification: 'Excluded due to serious risk' };
+  const blocked = await handleChatTurn({ message: 'draft an email', reports }, focused(), false);
+  assert.equal(blocked.attachments.length, 0);
+  assert.match(blocked.replyText, /failed verification/);
+});
