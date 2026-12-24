@@ -18,13 +18,14 @@ export function classifyChatIntent(text: string, action?: Action, context?: Chat
   const t = text.toLowerCase().trim();
   if (context?.lastDraftedEmail && /\b(shorter|more professional|warmer|more concise)\b/.test(t)) return 'email';
   if (/^(what (is|are)|how does|explain) (a |an )?(recruiter|interview|eligibility|job search)(\?|\.?$| work)/.test(t)) return 'general';
+  if (context?.focusedLinkedinJobId && /^(email|e-mail|their contact|contact details)[?.! ]*$/.test(t)) return "email_lookup";
   if (/\b(another|other|different|next|someone else|somebody else)\b/.test(t) &&
       /\b(recruiter|contact|someone|somebody|person|company)\b/.test(t)) return "next_recruiter";
   if (/\b(compare|comparison)\b/.test(t) && /\b(jobs?|roles?|opportunities|first|second|1|2)\b/.test(t)) return "compare";
   if (/\b(draft|write|compose|generate|rewrite|shorten)\b/.test(t) &&
       /\b(email|outreach|cover letter)\b/.test(t) ||
       /\b(shorter|more professional|warmer)\b.*\b(email|draft)\b/.test(t)) return "email";
-  if (/\b(their email|email address|find.*email|recruiter.?s email)\b/.test(t)) return "email_lookup";
+  if (/\b(their email|his email|her email|email id|email address|company email|careers email|find.*email|recruiter.?s email)\b/.test(t)) return "email_lookup";
   if (/\b(interview|study plan)\b/.test(t) && /\b(prepare|prep|practice|questions|help)\b/.test(t)) return "interview";
   if (/\b(eligible|eligibility|qualify|qualification|skill gaps?|missing skills?)\b/.test(t) ||
       /\b(experience|education|graduation) requirements?\b/.test(t)) return "eligibility";
