@@ -18,6 +18,7 @@ import { formatCompactUrl } from "@/lib/url-display";
 import type {
   CandidateProfile,
   ChatAttachment,
+  LinkedInIntelligenceReport,
   ChatConversationContext,
   DiscoveredOpportunity,
   OnboardingPreferenceGap,
@@ -25,6 +26,8 @@ import type {
 } from "@/types/kokomi";
 
 export interface ChatTurnRequest {
+  /** From the authenticated conversation only. Never bind this to client JSON. */
+  reports?: Map<string, LinkedInIntelligenceReport>;
   message: string;
   action?:
     | "message"
@@ -285,6 +288,7 @@ async function tryApplyConversationalPreferences(
 async function respondToGeneralMessage(
   text: string,
   history: ConversationMessage[],
+  reports: ChatTurnRequest["reports"],
   context: ChatConversationContext,
   onText?: (delta: string) => void
 ): Promise<string> {
@@ -301,7 +305,7 @@ async function respondToGeneralMessage(
     };
   }
   if (context.focusedLinkedinJobId && /\b(this job|that job|this role|that role|tell me more|it)\b/i.test(text)) {
-    const report = await getSavedLinkedInDossierByJobId(context.focusedLinkedinJobId).catch(() => null);
+    const report = reports ? reports.get(context.focusedLinkedinJobId) : await getSavedLinkedInDossierByJobId(context.focusedLinkedinJobId).catch(() => null);
     if (report) reference.job = { overview: report.overview, compatibility: report.compatibility };
   }
   return respondGenerally(text, history, { context: reference, onText });
@@ -344,15 +348,28 @@ async function orchestrateChatTurn(
   const text = req.message.trim();
   const lower = text.toLowerCase();
   const intent = classifyChatIntent(text, req.action, context);
+  // Resolve inspection before the fast path for ordinary chat. Never treat an
+  // employer's application link inside a pasted JD as a new LinkedIn job.
+  const pending = context.pendingManualUrl;
+  const plainTurn = !req.action || req.action === "message";
+  const hasAttachment = Boolean(req.manualDescription?.trim() || (req.screenshotBase64 && req.screenshotMimeType));
+  const isPastedDescription = Boolean(pending && plainTurn && !req.url && !hasAttachment &&
+    text.length >= 100 && /\b(responsibilities|qualifications|requirements|job description|about the job|years? of experience|what you.ll do|required skills)\b/i.test(text));
+  const inlineLink = plainTurn && !hasAttachment && !isPastedDescription
+    ? text.match(/(?:^|[\s(<])((?:https?:\/\/)?(?:(?:[a-z]{2,3}\.)?linkedin\.com\/(?:comm\/)?jobs\/|(?:www\.)?lnkd\.in\/)[^\s<>)]*)/i)?.[1]?.replace(/[.,;!\]]+$/, "")
+    : undefined;
+  const extractedUrl = req.url?.trim() || (inlineLink && !/^https?:/i.test(inlineLink) ? "https://" + inlineLink : inlineLink);
+  const inspectLink = Boolean(extractedUrl || req.action === "paste_url" || hasAttachment || isPastedDescription);
+  const resumePending = pending && (!extractedUrl || extractedUrl === pending.url || extractedUrl === pending.canonicalUrl);
   // Ordinary conversation should not wait for profile or job database queries.
   if (
-    intent === "general" &&
+    !inspectLink && intent === "general" &&
     !context.onboardingPending &&
     req.action !== "confirm_onboarding" &&
     req.action !== "resume_attached"
   ) {
     return {
-      replyText: await respondToGeneralMessage(text, history, context, onText),
+      replyText: await respondToGeneralMessage(text, history, req.reports, context, onText),
       attachments: [],
       nextContext: context,
       suggestedTitle: isFirstMessage ? text.slice(0, 48) : undefined,
@@ -360,7 +377,7 @@ async function orchestrateChatTurn(
   }
   let profile = await getFullCandidateProfile();
   let appliedOnboarding = false;
-  if (context.onboardingPending && !req.action && intent === "general") {
+  if (!inspectLink && context.onboardingPending && !req.action && intent === "general") {
     const applied = await tryApplyConversationalPreferences(text, profile);
     if (applied) {
       appliedOnboarding = true;
@@ -589,25 +606,9 @@ async function orchestrateChatTurn(
   // --------------------------------------------------------------------------
   // 3. LINKEDIN JOB INTELLIGENCE & RECRUITER DISCOVERY (PASTE LINK / MANUAL)
   // --------------------------------------------------------------------------
-  const extractedUrl =
-    req.url?.trim() ||
-    text.match(/(?:https?|ftp|file|javascript):\/\/[^\s)>]+/i)?.[0];
-  const hasScreenshot = Boolean(req.screenshotBase64 && req.screenshotMimeType);
-  const isManualContinuation =
-    Boolean(context.pendingManualUrl) &&
-    (Boolean(req.manualDescription?.trim()) ||
-      hasScreenshot ||
-      (intent === "general" && text.length > 180));
-
-  if (req.action === "paste_url" || extractedUrl || isManualContinuation) {
-    const targetUrl =
-      extractedUrl ||
-      context.pendingManualUrl?.url ||
-      req.url ||
-      "";
-    const manualDesc =
-      req.manualDescription?.trim() ||
-      (isManualContinuation && !extractedUrl ? text : "");
+  if (inspectLink) {
+    const targetUrl = extractedUrl || pending?.url || "";
+    const manualDesc = req.manualDescription?.trim() || (isPastedDescription ? text : "");
 
     if (!targetUrl) {
       return {
@@ -622,8 +623,8 @@ async function orchestrateChatTurn(
       manualDescription: manualDesc || undefined,
       screenshotBase64: req.screenshotBase64,
       screenshotMimeType: req.screenshotMimeType,
-      titleHint: req.jobTitle || context.pendingManualUrl?.title,
-      companyHint: req.company || context.pendingManualUrl?.company,
+      titleHint: req.jobTitle || (resumePending ? pending?.title : undefined),
+      companyHint: req.company || (resumePending ? pending?.company : undefined),
       locationHint: req.locationHint,
       posterNameHint: req.posterName,
       posterRoleHint: req.posterRole,
@@ -656,6 +657,8 @@ async function orchestrateChatTurn(
         ],
         nextContext: {
           ...context,
+          focusedJobId: null, focusedLinkedinJobId: null, lastShownJobIds: [],
+          lastDraftedEmail: null, lastPublicRecruiterLookup: null, lastRecruiterIndex: 0,
           pendingManualUrl: {
             url: outcome.submittedUrl,
             canonicalUrl: outcome.canonicalUrl,
@@ -669,10 +672,13 @@ async function orchestrateChatTurn(
     }
 
     const r = outcome.report;
-    const contact = r.emails[0];
+    const contact = r.companyIntelligence.vacancyClassification !== "Excluded due to serious risk" && r.emails.find((e) => e.confidenceLabel === "Verified public source" &&
+      (e.isGenericInbox || e.recruiterName.toLowerCase() === r.recruiters[0]?.name.toLowerCase()));
     const contactLine = contact
       ? `**${contact.isGenericInbox ? 'Company contact' : 'Recruiter contact'}:** ${contact.email} · ${contact.confidenceLabel} ([source](${contact.sourceUrl}))`
-      : '**Email:** No public contact found. Use the official application route or recruiter profile.';
+      : r.companyIntelligence.vacancyClassification === "Excluded due to serious risk"
+        ? "This vacancy failed verification. Avoid sending personal information."
+        : '**Email:** No verified email for the primary contact. Use the official application route or recruiter profile.';
     const deterministic = [
       `**${r.overview.title}** · **${r.overview.company}** (${r.overview.location} · ${r.overview.workArrangement})`,
       `- **Compatibility:** ${r.compatibility.overallAssessment} (${r.compatibility.eligibilityVerdict}) — Matched: ${r.compatibility.matchedSkills.slice(0, 4).join(", ") || "none"}; Missing: ${r.compatibility.missingSkills.slice(0, 3).join(", ") || "none"}.`,
@@ -701,6 +707,7 @@ async function orchestrateChatTurn(
       nextContext: {
         ...context,
         pendingManualUrl: null,
+        lastDraftedEmail: null, lastPublicRecruiterLookup: null,
         focusedLinkedinJobId: r.jobId,
         focusedJobId: r.jobId,
         lastRecruiterIndex: 0,
@@ -720,7 +727,7 @@ async function orchestrateChatTurn(
   // --------------------------------------------------------------------------
   if (intent === "general" && !appliedOnboarding) {
     return {
-      replyText: await respondToGeneralMessage(text, history, context, onText),
+      replyText: await respondToGeneralMessage(text, history, req.reports, context, onText),
       attachments: [],
       nextContext: context,
       suggestedTitle: isFirstMessage ? text.slice(0, 48) : undefined,
@@ -735,14 +742,22 @@ async function orchestrateChatTurn(
   if (!selectedId && ['inspect', 'eligibility', 'recruiter', 'next_recruiter', 'email_lookup', 'email', 'interview'].includes(intent)) {
     return { replyText: 'Which job should I use? Paste a job link or select a listed role first.', attachments: [], nextContext: context };
   }
-  const activeLinkedInId = selectedId && (selectedId === context.focusedLinkedinJobId || req.jobId)
+  const activeLinkedInId = selectedId && (selectedId === context.focusedLinkedinJobId || req.jobId || req.reports?.has(selectedId))
     ? selectedId : undefined;
   const needsDossier = ['inspect', 'eligibility', 'recruiter', 'next_recruiter', 'email', 'email_lookup', 'trust', 'apply'].includes(intent);
   const activeDossier = activeLinkedInId && needsDossier
-    ? await getSavedLinkedInDossierByJobId(activeLinkedInId)
+    ? (req.reports ? req.reports.get(activeLinkedInId) : await getSavedLinkedInDossierByJobId(activeLinkedInId))
     : null;
 
   if (activeDossier) {
+    context = { ...context, focusedLinkedinJobId: activeDossier.jobId };
+    if (activeDossier.companyIntelligence?.vacancyClassification === "Excluded due to serious risk" &&
+        ["email", "recruiter", "next_recruiter", "email_lookup", "apply"].includes(intent)) {
+      return { replyText: "This vacancy failed verification. Avoid applying or sharing personal details. Ask me to review the warning signs.", attachments: [], nextContext: context };
+    }
+    const verifiedAddress = (name: string) => activeDossier.emails.find((e) =>
+      !e.isGenericInbox && e.confidenceLabel === "Verified public source" &&
+      e.recruiterName.toLowerCase() === name.toLowerCase())?.email || "";
     if (intent === "recruiter") {
       const recruiter = activeDossier.recruiters[context.lastRecruiterIndex ?? 0];
       if (!recruiter) {
@@ -757,7 +772,7 @@ async function orchestrateChatTurn(
             roleTitle: activeDossier.overview.title,
             findings: [{
               name: recruiter.name, role: recruiter.designation,
-              email: activeDossier.emails.find((e) => e.recruiterName.toLowerCase() === recruiter.name.toLowerCase())?.email || "",
+              email: verifiedAddress(recruiter.name),
               profileUrl: recruiter.linkedinProfileUrl, sourceUrl: recruiter.evidenceSourceUrl,
               sourceLabel: recruiter.evidenceSource, confidence: "medium",
               notes: recruiter.associationWithVacancy,
@@ -801,12 +816,7 @@ async function orchestrateChatTurn(
                   {
                     name: altRecruiter.name,
                     role: altRecruiter.designation,
-                    email:
-                      activeDossier.emails.find(
-                        (e) =>
-                          e.recruiterName.toLowerCase() ===
-                          altRecruiter.name.toLowerCase()
-                      )?.email || "",
+                    email: verifiedAddress(altRecruiter.name),
                     profileUrl: altRecruiter.linkedinProfileUrl,
                     sourceUrl: altRecruiter.evidenceSourceUrl,
                     sourceLabel: altRecruiter.evidenceSource,
@@ -844,7 +854,9 @@ async function orchestrateChatTurn(
         activeDossier.recruiters[context.lastRecruiterIndex ?? 0] ??
         activeDossier.recruiters[0];
 
-      if (activeDossier.emails.length === 0) {
+      const addresses = activeDossier.emails.filter((e) => e.isGenericInbox ||
+        e.recruiterName.toLowerCase() === topRecruiter?.name.toLowerCase());
+      if (addresses.length === 0) {
         return {
           replyText: `**Email status: Unavailable** — No publicly disclosed corporate email was found for **${
             topRecruiter?.name || activeDossier.overview.company
@@ -862,15 +874,14 @@ async function orchestrateChatTurn(
         };
       }
 
-      const emailLines = activeDossier.emails
-        .map(
-          (e) =>
-            `- \`${e.email}\` — **${e.confidenceLabel}** (${e.mailboxVerificationNote})`
-        )
-        .join("\n");
-
+      const emailLines = addresses.map((e) => {
+        const source = e.sourceUrl ? `[source](${e.sourceUrl})` : e.sourceName;
+        return `- ${e.isGenericInbox ? "Company inbox" : e.recruiterName} · ${e.email} · **${e.confidenceLabel}** · ${source}\n  ${e.mailboxVerificationNote}`;
+      }).join("\n");
+      const note = topRecruiter && !verifiedAddress(topRecruiter.name)
+        ? `No verified personal work address for **${topRecruiter.name}**.\n` : "";
       return {
-        replyText: `Email check for **${activeDossier.overview.company}**:\n${emailLines}`,
+        replyText: `${note}${emailLines}`,
         attachments: [],
         nextContext: context,
       };

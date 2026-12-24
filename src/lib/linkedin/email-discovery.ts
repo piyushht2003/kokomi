@@ -102,6 +102,7 @@ async function resolveDomainMx(domain: string): Promise<{
  */
 export async function discoverAndValidateRecruiterEmails(params: {
   extracted: ExtractedLinkedInJob;
+  vacancySourceUrl?: string;
   companyIntel: CompanyIntelligenceReport;
   recruiters: LinkedInDiscoveredRecruiter[];
 }): Promise<{
@@ -156,7 +157,7 @@ export async function discoverAndValidateRecruiterEmails(params: {
       });
       if (!isGenericInbox && !matchedRecruiter) continue;
 
-      if (!hits.has(email)) {
+      if (!hits.has(email) || (explicitlyPublished && !hits.get(email)?.explicitlyPublished)) {
         hits.set(email, {
           email,
           sourceName,
@@ -174,8 +175,8 @@ export async function discoverAndValidateRecruiterEmails(params: {
   // 1. Scan pasted/extracted job description text
   collectFromText(
     params.extracted.description,
-    "LinkedIn job posting text",
-    params.extracted.canonicalLinkedinUrl,
+    params.vacancySourceUrl ? "Public vacancy" : "Job description",
+    params.vacancySourceUrl || params.extracted.canonicalLinkedinUrl,
     params.extracted.extractionStatus === 'retrieved_public'
   );
 
@@ -210,7 +211,7 @@ export async function discoverAndValidateRecruiterEmails(params: {
       await assertSafePublicUrl(pageUrl);
       const res = await fetchWithTimeout(
         pageUrl,
-        { headers: { Accept: "text/html" } },
+        { redirect: "manual", headers: { Accept: "text/html" } },
         4500
       );
       if (!res.ok) return;
@@ -226,7 +227,7 @@ export async function discoverAndValidateRecruiterEmails(params: {
         pageText,
         `Public company page (${new URL(pageUrl).hostname.replace(/^www\./, "")})`,
         pageUrl,
-        true
+        domainMatchesCorporate(new URL(pageUrl).hostname, corporateDomains) || pageUrl === params.vacancySourceUrl
       );
     } catch {
       // ignore unreachable page without guessing emails

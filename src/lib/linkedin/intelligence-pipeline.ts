@@ -128,14 +128,11 @@ export async function runLinkedInIntelligencePipeline(
     companyIntelligence
   );
 
-  // Update recruiter association check after Stage 4
-  if (recruiterResult.recruiters.length > 0) {
-    companyIntelligence.recruiterAssociationVerified = true;
-  }
-
+  // A recruiting lead at the company does not prove assignment to this vacancy.
   // 5. Email Discovery & DNS MX validation
   const emailResult = await discoverAndValidateRecruiterEmails({
     extracted,
+    vacancySourceUrl,
     companyIntel: companyIntelligence,
     recruiters: recruiterResult.recruiters,
   });

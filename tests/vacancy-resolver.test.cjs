@@ -108,3 +108,14 @@ test('pipeline uses resolved public data before requesting manual input', async 
     assert.deepEqual(calls, ['linkedin', 'resolve', 'parse']);
   } finally { Module._load = previousLoad; }
 });
+
+test('resolves indexed slug links and city aliases but rejects conflicting or expired records', async () => {
+  const slug = { ...anchor, title: 'Acme hiring Software Engineer in Bangalore, India | LinkedIn', link: linkedin.replace('view/', 'view/engineer-at-acme-') };
+  const resolve = overrides => resolvePublicVacancy('1234567890', {
+    search: async q => q.startsWith('site:') ? [slug] : q.includes('linkedin.com') ? [] : [result()],
+    readPage: async () => html(posting(overrides))
+  });
+  assert.equal((await resolve({})).sourceUrl, ats);
+  assert.equal(await resolve({ sameAs: linkedin.replace('1234567890', '2234567890') }), null);
+  assert.equal(await resolve({ validThrough: '2020-01-01' }), null);
+});

@@ -231,7 +231,9 @@ export function LinkedInIntelligenceCard({
   const { overview, companyIntelligence, recruiters, emails, compatibility } =
     report;
   const topRecruiter = recruiters[0] ?? null;
-  const primaryEmail = emails[0] ?? null;
+  const excluded = companyIntelligence.vacancyClassification === "Excluded due to serious risk";
+  const primaryEmail = emails.find((entry) => entry.confidenceLabel === "Verified public source" &&
+    (entry.isGenericInbox || entry.recruiterName.toLowerCase() === topRecruiter?.name.toLowerCase()));
 
   return (
     <Card className="space-y-4 p-4 sm:p-5">
@@ -594,10 +596,10 @@ export function LinkedInIntelligenceCard({
           </div>
           <Badge
             tone={emailConfidenceTone(
-              primaryEmail?.confidenceLabel ?? "Unavailable"
+              emails[0]?.confidenceLabel ?? "Unavailable"
             )}
           >
-            {primaryEmail?.confidenceLabel ?? "Unavailable"}
+            {emails[0]?.confidenceLabel ?? "Unavailable"}
           </Badge>
         </div>
 
@@ -627,7 +629,8 @@ export function LinkedInIntelligenceCard({
                     </Badge>
                     <button
                       type="button"
-                      onClick={() => void copyValue("recruiter email", e.email)}
+                      disabled={excluded || e.confidenceLabel !== "Verified public source"}
+                      onClick={() => void copyValue(e.isGenericInbox ? "company inbox" : "recruiter email", e.email)}
                       className="inline-flex items-center gap-1 rounded border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--border-strong)]"
                     >
                       <Copy className="h-3 w-3" />
@@ -721,7 +724,9 @@ export function LinkedInIntelligenceCard({
         )}
       </section>
 
-      {/* SECTION F: Contextual Actions */}
+      {excluded ? (
+        <p role="alert" className="text-sm">Outreach and application actions are unavailable because this vacancy failed verification.</p>
+      ) : (
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-primary)] pt-3">
         <button
           type="button"
@@ -749,7 +754,7 @@ export function LinkedInIntelligenceCard({
           <ExternalLink className="h-3 w-3" />
         </a>
 
-        {overview.officialApplicationUrl && (
+        {companyIntelligence.vacancyClassification === "Verified" && overview.officialApplicationUrl && (
           <a
             href={overview.officialApplicationUrl}
             target="_blank"
@@ -776,11 +781,11 @@ export function LinkedInIntelligenceCard({
         {primaryEmail?.email && (
           <button
             type="button"
-            onClick={() => void copyValue("recruiter email", primaryEmail.email)}
+            onClick={() => void copyValue(primaryEmail.isGenericInbox ? "company inbox" : "recruiter email", primaryEmail.email)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-[var(--fg-primary)] hover:border-[var(--border-strong)]"
           >
             <Copy className="h-3 w-3" />
-            Copy recruiter email
+            {primaryEmail.isGenericInbox ? "Copy company inbox" : "Copy recruiter email"}
           </button>
         )}
 
@@ -800,6 +805,7 @@ export function LinkedInIntelligenceCard({
           Track job
         </button>
       </div>
+      )}
     </Card>
   );
 }

@@ -23,18 +23,16 @@ export function generateLinkedInRecruiterEmail(params: {
   const fallbackEmail =
     matchingEmail ||
     report.emails.find((e) => e.isGenericInbox && e.confidenceLabel === 'Verified public source') ||
-    (recruiter ? report.emails.find((e) => !e.isGenericInbox && e.recruiterName.toLowerCase() === recruiter.name.toLowerCase()) : undefined) ||
-    report.emails.find((e) => e.isGenericInbox) ||
     null;
 
   const recipientEmail =
-    fallbackEmail && fallbackEmail.confidenceLabel !== "Unavailable"
+    fallbackEmail
       ? fallbackEmail.email
       : "";
   const recipientConfidence: EmailConfidenceLabel =
     fallbackEmail?.confidenceLabel ?? "Unavailable";
   const recipientSource = fallbackEmail
-    ? `${fallbackEmail.sourceName} — ${fallbackEmail.mailboxVerificationNote}`
+    ? [fallbackEmail.sourceName, fallbackEmail.sourceUrl, fallbackEmail.mailboxVerificationNote].filter(Boolean).join(" · ")
     : "No publicly disclosed email address was found for this recruiter or role.";
 
   const candidateName = profile.fullName.trim() || "[Your Confirmed Name]";
@@ -47,38 +45,26 @@ export function generateLinkedInRecruiterEmail(params: {
   const confirmedExp = profile.experience.filter((e) => e.confirmed);
   const confirmedEdu = profile.education.filter((e) => e.confirmed);
 
-  const matched =
-    report.compatibility.matchedSkills.length > 0
-      ? report.compatibility.matchedSkills.slice(0, 5)
-      : confirmedSkills.slice(0, 4).map((s) => s.name);
+  const matched = confirmedSkills.map((skill) => skill.name).filter((name) =>
+    report.compatibility.matchedSkills.some((skill) => skill.toLowerCase() === name.toLowerCase())
+  ).slice(0, 5);
+  const relevance = (technologies: string[]) => technologies.filter((tech) =>
+    matched.some((name) => name.toLowerCase() === tech.toLowerCase())).length;
+  confirmedProjects.sort((a, b) => relevance(b.technologies) - relevance(a.technologies));
 
   const roleRef = report.overview.title;
   const companyRef = report.overview.company;
 
-  const expSummary =
-    confirmedExp.length > 0
-      ? `Most recently, I worked as ${confirmedExp[0].jobTitle} at ${confirmedExp[0].company}${
-          confirmedExp[0].duration ? ` (${confirmedExp[0].duration})` : ""
-        }.`
-      : profile.experienceConfirmed && profile.yearsExperience === 0
-        ? `I am a ${profile.identifiesAsFresher ? "recent graduate / fresher" : "software candidate"} ready to contribute.`
-        : "";
-
-  const projectSummary =
-    confirmedProjects.length > 0
-      ? `I also built ${confirmedProjects[0].name}${
-          confirmedProjects[0].technologies.length > 0
-            ? ` with ${confirmedProjects[0].technologies.slice(0, 4).join(", ")}`
-            : ""
-        }${confirmedProjects[0].githubUrl ? ` (${confirmedProjects[0].githubUrl})` : ""}.`
-      : "";
-
-  const eduSummary =
-    confirmedEdu.length > 0
-      ? `${confirmedEdu[0].degree} at ${confirmedEdu[0].institution}${
-          confirmedEdu[0].graduationYear ? ` (${confirmedEdu[0].graduationYear})` : ""
-        }`
-      : "";
+  const experience = confirmedExp[0];
+  const project = confirmedProjects[0];
+  const education = confirmedEdu[0];
+  const evidence = [
+    matched.length ? `I work with ${matched.join(", ")}.` : "",
+    project ? `I built ${project.name}${project.technologies.length ? " using " + project.technologies.slice(0, 4).join(", ") : ""}.` : "",
+    experience ? `My experience includes working as ${experience.jobTitle} at ${experience.company}.` : "",
+    !project && !experience && education ? `My academic background is in ${education.degree} at ${education.institution}.` : "",
+  ].filter(Boolean);
+  const supportingText = evidence.slice(0, tone === "short" ? 1 : 3).join(" ");
 
   const linksBlock = [
     profile.githubUrl ? `GitHub: ${profile.githubUrl}` : "",
@@ -93,72 +79,17 @@ export function generateLinkedInRecruiterEmail(params: {
       ? `${roleRef} Inquiry — ${candidateName}`
       : `Application for ${roleRef} at ${companyRef} — ${candidateName}`;
 
-  let body: string;
-
-  if (tone === "short") {
-    body = `Hi ${salutationName},
-
-I am applying for the ${roleRef} role at ${companyRef}. My confirmed background covers ${
-      matched.length > 0 ? matched.join(", ") : "software development"
-    }${expSummary ? `, and ${expSummary.charAt(0).toLowerCase()}${expSummary.slice(1)}` : "."}
-
-Would welcome the chance to connect briefly.
-
-Best,
-${candidateName}${profile.email ? `\n${profile.email}` : ""}${linksBlock ? `\n${linksBlock}` : ""}`;
-  } else if (tone === "professional") {
-    body = `Dear ${salutationName},
-
-I am writing to formally express my interest in the ${roleRef} opening at ${companyRef}${
-      report.overview.location && report.overview.location !== "Unspecified"
-        ? ` (${report.overview.location})`
-        : ""
-    }.
-
-My confirmed technical skills match your requirements in ${
-      matched.length > 0 ? matched.join(", ") : "core engineering"
-    }. ${[expSummary, projectSummary].filter(Boolean).join(" ")}${
-      eduSummary ? ` Academically, I hold a ${eduSummary}.` : ""
-    }
-
-Thank you for your time and consideration. I have attached my resume and would appreciate an opportunity to interview for this position.
-
-Sincerely,
-${candidateName}${profile.email ? `\n${profile.email}` : ""}${linksBlock ? `\n${linksBlock}` : ""}`;
-  } else if (tone === "warm") {
-    body = `Hi ${salutationName},
-
-Hope your week is going well! I came across the ${roleRef} role at ${companyRef} and wanted to introduce myself directly.
-
-I work with ${
-      matched.length > 0 ? matched.join(", ") : "modern software tooling"
-    }${projectSummary ? ` — ${projectSummary}` : "."} ${expSummary}
-
-If the team is currently reviewing candidates, I would love to share my resume and learn more about what you are looking for.
-
-Warm regards,
-${candidateName}${profile.email ? `\n${profile.email}` : ""}${linksBlock ? `\n${linksBlock}` : ""}`;
-  } else {
-    body = `Dear ${salutationName},
-
-I am reaching out regarding the ${roleRef} opportunity at ${companyRef}${
-      report.overview.location && report.overview.location !== "Unspecified"
-        ? ` (${report.overview.location})`
-        : ""
-    }.
-
-My confirmed experience aligns with ${
-      matched.length > 0 ? matched.join(", ") : "the listed stack"
-    }. ${[expSummary, projectSummary].filter(Boolean).join(" ")}${
-      eduSummary ? ` Education: ${eduSummary}.` : ""
-    }
-
-I would welcome the opportunity to discuss how I can contribute to ${companyRef}.
-${linksBlock ? `\n${linksBlock}` : ""}
-
-Best regards,
-${candidateName}${profile.email ? `\n${profile.email}` : ""}`;
-  }
+  const greeting = tone === "professional" ? "Dear" : "Hi";
+  const opening = tone === "warm"
+    ? `I spotted the ${roleRef} opening at ${companyRef} and wanted to introduce myself.`
+    : `I’m interested in the ${roleRef} position at ${companyRef}.`;
+  const body = [
+    `${greeting} ${salutationName},`,
+    opening,
+    supportingText,
+    tone === "short" ? "Could we discuss the role?" : "I’d appreciate the chance to discuss how I could contribute to the team.",
+    [tone === "professional" ? "Sincerely," : "Best,", candidateName, profile.email, linksBlock].filter(Boolean).join("\n"),
+  ].filter(Boolean).join("\n\n");
 
   return {
     subject,
