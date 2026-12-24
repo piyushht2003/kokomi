@@ -1,3 +1,4 @@
+import type { LinkedInIntelligenceReport } from "@/types/kokomi";
 import { z } from "zod";
 import { handleApiError, jsonError } from "@/lib/api-utils";
 import { handleChatTurn } from "@/lib/chat/orchestrator";
@@ -70,8 +71,16 @@ export async function POST(
           controller.enqueue(formatSse("user_message", { userMessage }));
           let streamed = false;
 
+          // A job ID alone cannot identify a user's private compatibility report.
+          const reports = new Map<string, LinkedInIntelligenceReport>();
+          for (const message of conv.messages) {
+            if (message.role !== "assistant") continue;
+            for (const item of message.attachments) {
+              if (item.type === "linkedin_intelligence") reports.set(item.report.jobId, item.report);
+            }
+          }
           const turn = await handleChatTurn(
-            { ...parsed, message: userDisplayText },
+            { ...parsed, reports, message: userDisplayText },
             conv.context,
             isFirstMessage,
             conv.messages.map(({ role, content }) => ({ role, content })),
